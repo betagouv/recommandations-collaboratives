@@ -130,6 +130,11 @@ api_urls = [
         name="projects-list",
     ),
     path(
+        "projects/<int:pk>/delete/",
+        projects_rest.ProjectDelete.as_view(),
+        name="projects-delete",
+    ),
+    path(
         "projects/<int:project_id>/members-advisors/",
         projects_rest.ProjectMembershipOrAdvisorList.as_view(),
         name="projects-members-advisors-list",
