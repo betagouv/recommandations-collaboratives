@@ -229,7 +229,7 @@ AUTH_PASSWORD_VALIDATORS = [
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     "guardian.backends.ObjectPermissionBackend",
-    "sesame.backends.ModelBackend",
+    "recoco.apps.home.backends.NoBotSesameBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 

@@ -7,7 +7,7 @@ from django.contrib.auth import models as auth_models
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.urls import reverse
+from django.urls import resolve, reverse
 from guardian.shortcuts import assign_perm
 from model_bakery import baker
 from pytest_django.asserts import assertContains
@@ -330,6 +330,36 @@ def test_bot_cannot_login_with_its_former_password(client):
     user.profile.save()
 
     assert not client.login(username="bot", password="secret")  # noqa: S106
+
+
+def allauth_pre_login(rf, user, url_name):
+    request = rf.get(reverse(url_name))
+    request.resolver_match = resolve(request.path)
+    return UVAccountAdapter(request).pre_login(
+        request,
+        user,
+        email_verification="none",
+        signal_kwargs=None,
+        email=None,
+        signup=False,
+        redirect_url=None,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url_name", ["account_login", "account_confirm_login_code"])
+def test_bot_is_refused_by_allauth_login(rf, service_account, url_name):
+    response = allauth_pre_login(rf, service_account, url_name)
+
+    assert response.url == reverse("account_inactive")
+    assert not service_account.emailaddress_set.exists()
+
+
+@pytest.mark.django_db
+def test_human_is_not_refused_by_allauth_login(rf):
+    user = baker.make(auth_models.User)
+
+    assert allauth_pre_login(rf, user, "account_login") is None
 
 
 @pytest.mark.django_db

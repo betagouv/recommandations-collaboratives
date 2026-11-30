@@ -123,6 +123,16 @@ class TestSesameWithCookie:
 
         assert check_email_verified(user)
 
+    def test_bot_cannot_login(self, client, service_account):
+        setup_sesame_cookie(client, service_account)
+
+        url = reverse("home") + get_query_string(service_account)
+        response = client.get(url)
+
+        authenticated_user = get_user(client)
+        assert authenticated_user.is_anonymous
+        assert response.status_code != 302
+
 
 @pytest.mark.django_db
 class TestEnableSesameCookie:
