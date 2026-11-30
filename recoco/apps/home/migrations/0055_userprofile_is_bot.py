@@ -5,8 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("home", "0053_siteconfiguration_public_resources"),
-        ("home", "0053_trusted_bot_groups"),
+        ("home", "0054_merge_20261123_1839"),
     ]
 
     operations = [
