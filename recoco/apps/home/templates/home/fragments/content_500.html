@@ -4,14 +4,15 @@
     <p class="fr-text--lead fr-mb-3w">
         Notre site rencontre un problème temporaire, nous allons le résoudre dès que possible.
         <br><br>
-        Essayez de rafraîchir la page ou de revenir plus tard. Si votre problème est urgent, contactez les administrateurs du site.
+        Essayez de rafraîchir la page ou de revenir plus tard.
+        <br><br>
+        {% with request.site.configuration.contact_form_recipient as email %}
+            {% if email %}
+            Si votre problème est urgent, contactez les administrateurs du site à cette adresse :  <a class="fw-bold" href="mailto:{{ email }}">{{ email }}</a>
+            {% endif %}
+        {% endwith %}
     </p>
 {% endblock content %}
-{% block buttons %}
-    <li>
-        <a class="fr-btn fr-btn--secondary" href="{% url 'home-contact' %}">Contactez les administrateurs</a>
-    </li>
-{% endblock buttons %}
 {% block image %}
     <img src="{% static 'svg/outer-space.svg' %}" alt="">
 {% endblock image %}
