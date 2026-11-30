@@ -214,8 +214,8 @@ def other_site():
 
 
 @pytest.fixture
-def two_site_bot(current_site, other_site):
-    """svc-bot with a usable key on both sites, as {domain: key}"""
+def bot_keys_by_domain(current_site, other_site):
+    """svc-bot created with a key on both sites"""
     return {
         site.domain: run("create", "--name", "svc-bot", "--site", site.domain)
         for site in (current_site, other_site)
@@ -224,11 +224,11 @@ def two_site_bot(current_site, other_site):
 
 @pytest.mark.django_db
 def test_create_gives_an_existing_bot_a_key_for_another_site(
-    two_site_bot, current_site, other_site
+    bot_keys_by_domain, current_site, other_site
 ):
     bot = User.objects.get(username="svc-bot")
     assert set(bot.profile.sites.all()) >= {current_site, other_site}
-    for domain, key in two_site_bot.items():
+    for domain, key in bot_keys_by_domain.items():
         assert ServiceAPIKey.objects.get_from_key(key).site.domain == domain
 
 
@@ -256,15 +256,15 @@ def test_create_refuses_a_disabled_bot(current_site, other_site):
 
 @pytest.mark.django_db
 def test_renew_only_rotates_the_key_of_the_given_site(
-    two_site_bot, current_site, other_site
+    bot_keys_by_domain, current_site, other_site
 ):
     new_key = run("renew", "--name", "svc-bot", "--site", current_site.domain)
 
     assert ServiceAPIKey.objects.get_from_key(new_key).site == current_site
     with pytest.raises(ServiceAPIKey.DoesNotExist):
-        ServiceAPIKey.objects.get_from_key(two_site_bot[current_site.domain])
+        ServiceAPIKey.objects.get_from_key(bot_keys_by_domain[current_site.domain])
     # the other site keeps working
-    other_key = two_site_bot[other_site.domain]
+    other_key = bot_keys_by_domain[other_site.domain]
     assert ServiceAPIKey.objects.get_from_key(other_key).site == other_site
 
 
@@ -280,7 +280,7 @@ def test_renew_refuses_a_site_the_bot_never_had(current_site, other_site):
 
 @pytest.mark.django_db
 def test_enable_issues_a_key_for_the_given_site_only(
-    two_site_bot, current_site, other_site
+    bot_keys_by_domain, current_site, other_site
 ):
     run("disable", "--name", "svc-bot")
 
