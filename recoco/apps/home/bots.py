@@ -4,7 +4,12 @@ A bot authenticates with an API key only, which skips 2FA, so it must never
 carry human privileges: no staff or superuser flag, no global Django
 permission and no human role group (the groups that require 2FA). Rights are
 given per site with guardian object permissions, or through groups that are
-not human roles (e.g. ``<site>_trusted_bot``).
+not human roles.
+
+Not to be mixed up with the ``<site>_trusted_bot`` group, which only lifts
+the API rate limit (see ``home.throttling``): ``is_bot`` says what the account
+is, the group says how it is throttled. A bot is not in the group unless
+added to it, and any account, human or bot, may be.
 """
 
 from django.contrib.auth.models import Group

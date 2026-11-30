@@ -464,12 +464,11 @@ def test_bot_cannot_be_added_to_sensitive_group_reverse(service_account, group_s
 
 @pytest.mark.django_db
 def test_bot_can_join_non_sensitive_group(service_account):
-    trusted_bot = auth_models.Group.objects.get(name="example_com_trusted_bot")
     regular = baker.make(auth_models.Group, name="regular_users")
 
-    service_account.groups.add(trusted_bot, regular)
+    service_account.groups.add(regular)
 
-    assert service_account.groups.count() == 2
+    assert list(service_account.groups.all()) == [regular]
     assert not service_account.profile.requires_2fa
 
 
@@ -506,8 +505,8 @@ def test_bot_can_get_site_object_permissions(service_account, current_site):
 def test_becoming_a_bot_drops_human_privileges():
     user = baker.make(auth_models.User, is_staff=True, is_superuser=True)
     staff = auth_models.Group.objects.get(name="example_com_staff")
-    trusted_bot = auth_models.Group.objects.get(name="example_com_trusted_bot")
-    user.groups.add(staff, trusted_bot)
+    regular = baker.make(auth_models.Group, name="regular_users")
+    user.groups.add(staff, regular)
     user.user_permissions.add(
         auth_models.Permission.objects.get(codename="change_project")
     )
@@ -519,7 +518,7 @@ def test_becoming_a_bot_drops_human_privileges():
     assert not user.is_staff
     assert not user.is_superuser
     assert not user.user_permissions.exists()
-    assert list(user.groups.all()) == [trusted_bot]
+    assert list(user.groups.all()) == [regular]
 
 
 @pytest.mark.django_db
