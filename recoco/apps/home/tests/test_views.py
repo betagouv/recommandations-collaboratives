@@ -461,7 +461,7 @@ def test_legals_page_uses_site_configuration_values(client, current_site):
     assertContains(response, "Communauté de communes du Test")
     assertContains(response, "1 rue de la Mairie, 75000 Paris")
     assertContains(response, "Jane Doe, directrice générale")
-    assertContains(response, "+33123456789")
+    assertContains(response, "01 23 45 67 89")
 
 
 @pytest.mark.django_db
@@ -471,7 +471,10 @@ def test_privacy_page_uses_default_values_without_site_configuration(client):
 
     assert response.status_code == 200
     assertContains(response, "est un service numérique porté par CEREMA")
-    assertContains(response, "Lutter contre l’artificialisation des sols")
+    assertContains(
+        response,
+        "principalement, le suivi et l’accompagnement des demandeurs dans leurs projets",
+    )
 
 
 @pytest.mark.django_db
@@ -498,7 +501,10 @@ def test_privacy_page_uses_site_configuration_values(client, current_site):
     assertContains(response, "Suivre les demandes déposées par les collectivités")
     assertContains(response, 'href="mailto:contact@example.org"')
     assertContains(response, 'href="mailto:dpo@example.org"')
-    assertNotContains(response, "Lutter contre l’artificialisation des sols")
+    assertNotContains(
+        response,
+        "principalement, le suivi et l’accompagnement des demandeurs dans leurs projets",
+    )
 
 
 ################################################################

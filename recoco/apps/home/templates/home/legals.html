@@ -22,14 +22,17 @@
             {{ request.site.configuration.legal_owner|default:"Le Centre d’études et d’expertise sur les risques, l’environnement, la mobilité et l’aménagement (CEREMA)" }}
             <br />
             {{ request.site.configuration.legal_address|default:"Cité des mobilités – 25 avenue François Mitterrand – CS 92803 69674 Bron Cedex" }}
-            <br />
-            {{ request.site.configuration.legal_phone_no }}
-
+            {% if request.site.configuration.legal_phone_no %}
+                <br />
+                {{ request.site.configuration.legal_phone_no.as_national }}
+            {% endif %}
         </p>
         <p class="fr-mt-3w fr-mb-2v">
             <strong>Directeur de la publication</strong>
         </p>
-        <p>Le directeur de la publication est {{ request.site.configuration.legal_owner|default:"CEREMA" }} représenté par {{ request.site.configuration.legal_owner_name }}.</p>
+        <p>
+            Le directeur de la publication est {{ request.site.configuration.legal_owner|default:"CEREMA" }}{% if request.site.configuration.legal_owner_name %} représenté par {{ request.site.configuration.legal_owner_name }}{% endif %}.
+        </p>
         <p class="fr-mt-3w fr-mb-2v">
             <strong>Hébergement de la Plateforme</strong>
         </p>
