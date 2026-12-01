@@ -33,7 +33,7 @@ Overview
      - let keys reach a view, on top of the usual login methods
    * - ``api_keys.permissions.IsServiceAPIKey``
      - reserve a view to bots
-   * - ``home.utils.find_verified_user_for_site``
+   * - ``home.utils.find_verified_human_for_site``
      - find the person behind an email, without creating anything
    * - ``home.utils.get_or_create_user_for_site``
      - same, creating the account if there is none
@@ -244,7 +244,7 @@ account, and would then receive what is meant for that person.
 .. note::
 
     The username and main email are trusted as is: "verified" in
-    ``find_verified_user_for_site`` is about secondary addresses. Finding an
+    ``find_verified_human_for_site`` is about secondary addresses. Finding an
     account does not prove that its owner confirmed the main email.
 
 A new account has a lowercased email, no usable password, and access to the

@@ -116,7 +116,7 @@ class UnavailableAccountException(Exception):
     pass
 
 
-def find_verified_user_for_site(email, site):
+def find_verified_human_for_site(email, site):
     """Return the user with given email or None if there is none yet
 
     An existing account must already belong to the site, so that a site cannot
@@ -147,7 +147,7 @@ def find_verified_user_for_site(email, site):
 @transaction.atomic
 def get_or_create_user_for_site(email, site):
     """Return the user with given email, created on the site if needed"""
-    user = find_verified_user_for_site(email, site)
+    user = find_verified_human_for_site(email, site)
 
     if user is None:
         email = email.lower()
