@@ -101,6 +101,15 @@ def disable_human_login_for_bots(sender, instance: UserProfile, **kwargs):
     EmailAddress.objects.filter(user=user).delete()
     SocialAccount.objects.filter(user=user).delete()
     Authenticator.objects.filter(user=user).delete()
+    if instance.login_with_code or instance.requires_2fa:
+        instance.login_with_code = False
+        instance.requires_2fa = False
+
+        # use update() to prevent this signal to run again
+        UserProfile.objects.filter(pk=instance.pk).update(
+            login_with_code=False, requires_2fa=False
+        )
+
     # a bot key skips 2FA: it cannot keep human rights from a previous life
     user.user_permissions.clear()
     user.groups.remove(*human_role_groups(user.groups.all()))

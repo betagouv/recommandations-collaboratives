@@ -558,6 +558,21 @@ def test_becoming_a_bot_drops_proconnect_link_and_2fa_devices():
 
 
 @pytest.mark.django_db
+def test_becoming_a_bot_drops_2fa_flags():
+    user = baker.make(auth_models.User)
+    user.profile.login_with_code = True
+    user.profile.requires_2fa = True
+    user.profile.save()
+
+    user.profile.is_bot = True
+    user.profile.save()
+
+    user.profile.refresh_from_db()
+    assert not user.profile.login_with_code
+    assert not user.profile.requires_2fa
+
+
+@pytest.mark.django_db
 def test_bot_cannot_get_a_proconnect_link(service_account):
     baker.make(
         SocialAccount, user=service_account, provider="proconnect", uid="bot-sub"
