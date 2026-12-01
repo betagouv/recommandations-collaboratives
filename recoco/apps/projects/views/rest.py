@@ -20,6 +20,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from notifications import models as notifications_models
 from rest_framework import mixins, permissions, status, viewsets
+from rest_framework.filters import OrderingFilter
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -154,9 +155,11 @@ class ProjectList(ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = ProjectForListSerializer
     pagination_class = StandardResultsSetPagination
+    ordering_fields = ["created_on"]
     filter_backends = [
         TagsFilterbackend,
         WatsonSearchFilter,
+        OrderingFilter,
         DepartmentsFilter,
         ProjectActivityFilter,
         ProjectSiteStatusFilter,
