@@ -109,11 +109,10 @@ class ParticipantViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     def get_queryset(self):
         project_id = int(self.kwargs["project_id"])
-        project = projects_models.Project.objects.get(id=project_id)
 
         return (
             self.queryset.prefetch_related("project_messages")
             .select_related("profile")
-            .filter(project_messages__project=project)
+            .filter(project_messages__project_id=project_id)
             .distinct()
         )
