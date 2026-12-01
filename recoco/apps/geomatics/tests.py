@@ -97,12 +97,25 @@ def mvt_row(mod, date, type_before, code_before, type_after, code_after, name):
     )
 
 
-def new_commune_rows(old, new, name="Commune Nouvelle", date="2016-01-01"):
+def new_commune_rows(
+    old, new, name="Commune Nouvelle", date="2016-01-01", delegated_name="Ancienne"
+):
     """COG rows for commune `old` merged into the new commune `new`"""
     return [
         mvt_row("32", date, "COM", new, "COM", new, name),
         mvt_row("32", date, "COM", old, "COM", new, name),
-        mvt_row("32", date, "COM", old, "COMD", old, "Commune Déléguée"),
+        mvt_row("32", date, "COM", old, "COMD", old, delegated_name),
+    ]
+
+
+def restoration_rows(parent, restored, name="Restaurée", parent_name="Mère"):
+    """COG rows for commune `restored` split off commune `parent`"""
+    date = "2025-01-01"
+    return [
+        *new_commune_rows(restored, parent, parent_name),
+        mvt_row("21", date, "COM", parent, "COM", restored, name),
+        mvt_row("21", date, "COMD", restored, "COM", restored, name),
+        mvt_row("21", date, "COM", parent, "COM", parent, parent_name),
     ]
 
 
@@ -126,12 +139,10 @@ def dept_39(db):
 
 
 def test_build_successions_maps_merged_commune_to_new_commune(mvt_file):
-    successors, dead, names = build_successions(
-        mvt_file(*new_commune_rows("39023", "39378"))
-    )
-    assert successors == {"39023": "39378"}
-    assert dead == set()
-    assert names["39378"] == "Commune Nouvelle"
+    state = build_successions(mvt_file(*new_commune_rows("39023", "39378")))
+    assert state.successors == {"39023": "39378"}
+    assert state.dead == set()
+    assert state.names["39378"] == "Commune Nouvelle"
 
 
 def test_build_successions_follows_later_code_change(mvt_file):
@@ -139,10 +150,10 @@ def test_build_successions_follows_later_code_change(mvt_file):
         *new_commune_rows("39023", "39378"),
         mvt_row("50", "2024-01-01", "COM", "39378", "COM", "39023", "Nouveau Siège"),
     )
-    successors, dead, names = build_successions(filename)
-    assert resolve("39378", successors) == "39023"
-    assert resolve("39023", successors) == "39023"
-    assert names["39023"] == "Nouveau Siège"
+    state = build_successions(filename)
+    assert resolve("39378", state.successors) == "39023"
+    assert resolve("39023", state.successors) == "39023"
+    assert state.names["39023"] == "Nouveau Siège"
 
 
 def test_build_successions_forgets_restored_commune(mvt_file):
@@ -152,9 +163,9 @@ def test_build_successions_forgets_restored_commune(mvt_file):
         mvt_row("21", "2024-01-01", "COMD", "39023", "COM", "39023", "Restaurée"),
         mvt_row("21", "2024-01-01", "COM", "39378", "COM", "39378", "Commune"),
     )
-    successors, dead, names = build_successions(filename)
-    assert successors == {}
-    assert dead == set()
+    state = build_successions(filename)
+    assert state.successors == {}
+    assert state.dead == set()
 
 
 def test_build_successions_follows_department_change_and_merge_on_same_date(
@@ -164,24 +175,64 @@ def test_build_successions_follows_department_change_and_merge_on_same_date(
         mvt_row("41", "2018-01-01", "COM", "14513", "COM", "50649", "Pont-Farcy"),
         *new_commune_rows("50649", "50592", "Tessy-Bocage", "2018-01-01"),
     )
-    successors, dead, names = build_successions(filename)
-    assert resolve("14513", successors) == "50592"
+    state = build_successions(filename)
+    assert resolve("14513", state.successors) == "50592"
 
 
 def test_build_successions_keeps_commune_only_listed_before_an_event(mvt_file):
     filename = mvt_file(
         mvt_row("20", "1946-10-18", "COM", "13055", "ARM", "13201", "Marseille 1er"),
     )
-    successors, dead, names = build_successions(filename)
-    assert successors == {}
-    assert dead == set()
+    state = build_successions(filename)
+    assert state.successors == {}
+    assert state.dead == set()
 
 
 def test_build_successions_marks_suppressed_commune_dead(mvt_file):
     filename = mvt_file(mvt_row("30", "2007-02-23", "COM", "97123", "", "", ""))
-    successors, dead, names = build_successions(filename)
-    assert successors == {}
-    assert dead == {"97123"}
+    state = build_successions(filename)
+    assert state.successors == {}
+    assert state.dead == {"97123"}
+
+
+def test_build_successions_tracks_delegated_communes(mvt_file):
+    filename = mvt_file(
+        *new_commune_rows("39023", "39378"),
+        mvt_row("35", "2019-01-01", "COMD", "39100", "COM", "39100", "Seat"),
+        *new_commune_rows("39100", "39100", "Seat", "2018-01-01", "Siège"),
+    )
+    state = build_successions(filename)
+    assert state.delegated == {"39023": ("39378", "Ancienne")}
+
+
+def test_build_successions_forgets_delegated_commune_suppressed_on_creation(
+    mvt_file,
+):
+    filename = mvt_file(
+        *new_commune_rows("39023", "39378"),
+        mvt_row("35", "2016-01-01", "COMD", "39023", "COM", "39378", "Nouvelle"),
+    )
+    state = build_successions(filename)
+    assert state.delegated == {}
+
+
+def test_build_successions_tracks_delegated_commune_of_associated_commune(
+    mvt_file,
+):
+    filename = mvt_file(
+        mvt_row("33", "1973-01-01", "COM", "39023", "COM", "39378", "Mère"),
+        mvt_row("33", "1973-01-01", "COM", "39023", "COMA", "39023", "Associée"),
+        mvt_row("70", "2020-01-01", "COMA", "39023", "COMD", "39023", "Déléguée"),
+    )
+    state = build_successions(filename)
+    assert state.delegated == {"39023": ("39378", "Déléguée")}
+
+
+def test_build_successions_records_restored_commune(mvt_file):
+    state = build_successions(mvt_file(*restoration_rows("39378", "39023")))
+    assert state.restorations == {"39023": {"39378"}}
+    assert state.successors == {}
+    assert state.names["39023"] == "Restaurée"
 
 
 # --- Pass 1: create / rename new communes ---
@@ -215,6 +266,86 @@ def test_merge_renames_existing_commune_when_name_differs(dept_39, mvt_file):
     assert (created, renamed) == (0, 1)
     assert models.Commune.objects.get(insee="39378", postal="39320").name == (
         "Commune Nouvelle"
+    )
+
+
+def delegated_commune_rows():
+    """COG rows for commune 39100 "Ancienne" made delegated commune of 39378,
+    then commune 39023 merged into 39378"""
+    return [
+        *new_commune_rows("39100", "39378", "Nouvelle"),
+        *new_commune_rows("39023", "39378", "Nouvelle", "2017-01-01", "Autre"),
+    ]
+
+
+@pytest.mark.django_db
+def test_merge_keeps_name_of_row_standing_for_delegated_commune(dept_39, mvt_file):
+    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39300",
+        name="Ancien Nom",
+        department=dept_39,
+    )
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="ANCIENNE",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*delegated_commune_rows()), False, io.StringIO()
+    )
+    assert renamed == 1
+    assert models.Commune.objects.get(insee="39378", postal="39300").name == (
+        "Nouvelle"
+    )
+    assert models.Commune.objects.get(insee="39378", postal="39320").name == (
+        "ANCIENNE"
+    )
+
+
+@pytest.mark.django_db
+def test_merge_renames_row_of_delegated_commune_when_no_row_bears_commune_name(
+    dept_39, mvt_file
+):
+    baker.make(models.Commune, insee="39023", postal="39320", department=dept_39)
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="ANCIENNE",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*delegated_commune_rows()), False, io.StringIO()
+    )
+    assert renamed == 1
+    assert models.Commune.objects.get(insee="39378", postal="39320").name == (
+        "Nouvelle"
+    )
+
+
+@pytest.mark.django_db
+def test_merge_keeps_name_of_only_row_when_creating_one_with_commune_name(
+    dept_39, mvt_file
+):
+    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="ANCIENNE",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*delegated_commune_rows()), False, io.StringIO()
+    )
+    assert (created, renamed) == (1, 0)
+    assert models.Commune.objects.get(insee="39378", postal="39190").name == (
+        "Nouvelle"
     )
 
 
@@ -331,6 +462,149 @@ def test_merge_keeps_commune_that_absorbed_others(dept_39, mvt_file):
     )
     assert (created, renamed, deleted) == (0, 0, 0)
     assert models.Commune.objects.filter(insee="39378").exists()
+
+
+# --- Restored communes ---
+
+
+@pytest.mark.django_db
+def test_merge_restores_row_of_former_commune_bearing_restored_commune_name(
+    dept_39, mvt_file
+):
+    baker.make(
+        models.Commune, insee="39378", postal="39320", name="Mère", department=dept_39
+    )
+    delegated = baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39190",
+        name="RESTAUREE",
+        department=dept_39,
+    )
+    project = baker.make(project_models.Project, commune=delegated)
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*restoration_rows("39378", "39023")), False, io.StringIO()
+    )
+    assert (created, renamed, warned) == (1, 0, 0)
+    project.refresh_from_db()
+    assert (project.commune.insee, project.commune.postal) == ("39023", "39190")
+    assert project.commune.name == "Restaurée"
+    assert list(
+        models.Commune.objects.filter(insee="39378").values_list("postal", flat=True)
+    ) == ["39320"]
+
+
+@pytest.mark.django_db
+def test_merge_creates_restored_commune_with_postal_of_former_commune(
+    dept_39, mvt_file
+):
+    baker.make(
+        models.Commune, insee="39378", postal="39320", name="Mère", department=dept_39
+    )
+    stdout = io.StringIO()
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*restoration_rows("39378", "39023")), False, stdout
+    )
+    assert (created, warned) == (1, 1)
+    assert models.Commune.objects.get(insee="39023").postal == "39320"
+    assert "postal code of restored commune 39023" in stdout.getvalue()
+
+
+@pytest.mark.django_db
+def test_merge_renames_former_commune_of_restored_commune(dept_39, mvt_file):
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="Ancien Nom",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*restoration_rows("39378", "39023", parent_name="Nouveau Nom")),
+        False,
+        io.StringIO(),
+    )
+    assert renamed == 1
+    assert models.Commune.objects.get(insee="39378").name == "Nouveau Nom"
+
+
+@pytest.mark.django_db
+def test_merge_does_not_rename_former_commune_for_case_only(dept_39, mvt_file):
+    baker.make(
+        models.Commune, insee="39378", postal="39320", name="MERE", department=dept_39
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*restoration_rows("39378", "39023")), False, io.StringIO()
+    )
+    assert renamed == 0
+    assert models.Commune.objects.get(insee="39378").name == "MERE"
+
+
+@pytest.mark.django_db
+def test_merge_reports_projects_of_former_commune_of_restored_commune(
+    dept_39, mvt_file
+):
+    parent = baker.make(
+        models.Commune, insee="39378", postal="39320", name="Mère", department=dept_39
+    )
+    project = baker.make(project_models.Project, commune=parent)
+    stdout = io.StringIO()
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*restoration_rows("39378", "39023")), False, stdout
+    )
+    project.refresh_from_db()
+    assert project.commune == parent
+    assert (updated, warned) == (0, 2)
+    assert "1 project(s) on 39378 may be about restored commune 39023" in (
+        stdout.getvalue()
+    )
+
+
+@pytest.mark.django_db
+def test_merge_skips_restored_commune_already_present(dept_39, mvt_file):
+    baker.make(
+        models.Commune, insee="39378", postal="39320", name="Mère", department=dept_39
+    )
+    baker.make(
+        models.Commune,
+        insee="39023",
+        postal="39190",
+        name="Restaurée",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*restoration_rows("39378", "39023")), False, io.StringIO()
+    )
+    assert (created, renamed, deleted, warned) == (0, 0, 0, 0)
+
+
+@pytest.mark.django_db
+def test_merge_warns_when_former_commune_of_restored_commune_is_missing(
+    dept_39, mvt_file
+):
+    stdout = io.StringIO()
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*restoration_rows("39378", "39023")), False, stdout
+    )
+    assert (created, warned) == (0, 1)
+    assert "former commune of restored commune 39023" in stdout.getvalue()
+
+
+@pytest.mark.django_db
+def test_merge_dry_run_does_not_create_restored_commune(dept_39, mvt_file):
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="Ancien Nom",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        mvt_file(*restoration_rows("39378", "39023")), True, io.StringIO()
+    )
+    assert (created, renamed) == (1, 1)
+    assert not models.Commune.objects.filter(insee="39023").exists()
+    assert models.Commune.objects.get(insee="39378").name == "Ancien Nom"
 
 
 # --- Dry run ---
