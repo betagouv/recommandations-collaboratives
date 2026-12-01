@@ -39,8 +39,8 @@ Overview
      - same, creating the account if there is none
    * - ``home.utils.UnavailableAccountException``
      - know that an account exists but cannot be used here
-   * - ``validate_email_for_site`` (``recoco.rest_api.serializers``)
-     - refuse such an account in a serializer
+   * - ``home.validators.validate_email_for_site``
+     - refuse such an account in a serializer or a form
    * - ``bot_key``, ``bot_client``, ``service_account`` (``conftest.py``)
      - test as a bot
 

@@ -1,10 +1,10 @@
 import pytest
 from django.contrib.auth import models as auth_models
 from django.contrib.sites.models import Site
+from django.core.exceptions import ValidationError
 from model_bakery import baker
-from rest_framework.serializers import ValidationError
 
-from ..serializers import validate_email_for_site
+from ..validators import validate_email_for_site
 
 
 @pytest.mark.django_db

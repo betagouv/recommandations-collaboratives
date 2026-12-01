@@ -127,3 +127,18 @@ file_validators = [
         ]
     ),
 ]
+
+
+def validate_email_for_site(email, site):
+    """Refuse the email of an account that cannot be used on the site"""
+    # imported here: home.utils pulls in models that import this module
+    from .utils import UnavailableAccountException, find_verified_user_for_site
+
+    try:
+        find_verified_user_for_site(email, site)
+    except UnavailableAccountException as exc:
+        raise ValidationError(
+            "Cette adresse correspond à un compte qui n'est pas utilisable ici."
+        ) from exc
+
+    return email
