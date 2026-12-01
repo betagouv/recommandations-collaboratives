@@ -35,7 +35,9 @@ def validate_email_for_site(email, site):
     try:
         find_verified_user_for_site(email, site)
     except UnavailableAccountException as exc:
-        raise ValidationError(str(exc)) from exc
+        raise ValidationError(
+            "Cette adresse correspond à un compte qui n'est pas utilisable ici."
+        ) from exc
 
     return email
 
