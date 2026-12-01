@@ -297,3 +297,37 @@ def test_command_pending_reminders_not_sent_if_project_muted(
 
 
 # eof
+
+
+@pytest.mark.django_db
+def test_command_do_not_send_digest_to_bots(mocker, make_project, service_account):
+    project = make_project(members=[service_account])
+    mocker.patch(
+        "recoco.apps.communication.digests.send_reminder_digests_by_project",
+        return_value=False,
+    )
+    new_reco = mocker.patch(
+        "recoco.apps.communication.digests.send_digests_for_new_recommendations_by_user"
+    )
+    general = mocker.patch(
+        "recoco.apps.communication.digests.send_digest_for_non_switchtender_by_user"
+    )
+
+    call_command("senddigests")
+
+    assert project.members.filter(pk=service_account.pk).exists()
+    sent_to = [c.args[0] for c in new_reco.call_args_list + general.call_args_list]
+    assert service_account not in sent_to
+
+
+@pytest.mark.django_db
+def test_command_do_not_send_msg_digest_to_bots(mocker, make_project, service_account):
+    make_project(members=[service_account])
+    msg_digest = mocker.patch(
+        "recoco.apps.communication.digests.send_msg_digest_by_user_and_project"
+    )
+
+    call_command("sendmsgdigests")
+
+    sent_to = [c.args[1] for c in msg_digest.call_args_list]
+    assert service_account not in sent_to

@@ -41,7 +41,8 @@ class Command(BaseCommand):
 
     def send_msg_email_digests_for_site(self, site, dry_run, user_id):
         # only send emails to active users and those actually linked to the current site
-        user_qs = auth_models.User.objects
+        # also, exclude bots
+        user_qs = auth_models.User.objects.exclude(profile__is_bot=True)
 
         if user_id is not None:
             user_qs = user_qs.filter(pk=user_id)

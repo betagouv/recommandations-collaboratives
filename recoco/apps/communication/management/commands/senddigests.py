@@ -57,7 +57,8 @@ class Command(BaseCommand):
         pm = get_site_plugin_manager(site=site)
 
         # only send emails to active users and those actually linked to the current site
-        user_qs = auth_models.User.objects
+        # also, exclude bots
+        user_qs = auth_models.User.objects.exclude(profile__is_bot=True)
 
         if user_id is not None:
             user_qs = user_qs.filter(pk=user_id)
@@ -76,7 +77,9 @@ class Command(BaseCommand):
             for project in (
                 project_models.Project.on_site.all()
             ):  # FIXME include inactive project?
-                for user in project.members.filter(is_active=True):
+                for user in project.members.filter(
+                    is_active=True, profile__is_bot=False
+                ):
                     if digests.send_digests_for_new_recommendations_by_user(
                         user, dry_run
                     ):
