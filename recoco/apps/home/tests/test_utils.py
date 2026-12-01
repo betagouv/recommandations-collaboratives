@@ -20,21 +20,42 @@ def test_find_verified_human_for_site_returns_none_for_unknown_email(current_sit
     assert find_verified_human_for_site("jane@example.com", current_site) is None
 
 
-@pytest.mark.parametrize("field", ["username", "email"])
 @pytest.mark.django_db
-def test_find_verified_human_for_site_returns_user_of_the_site(
-    current_site, staff_user, field
+def test_find_verified_human_for_site_returns_user_of_the_site_by_username(
+    current_site, staff_user
 ):
-    setattr(staff_user, field, "Jane@Example.com")
+    staff_user.username = "Jane@Example.com"
     staff_user.save()
 
     assert find_verified_human_for_site("jane@example.com", current_site) == staff_user
 
 
-@pytest.mark.parametrize("field", ["username", "email"])
 @pytest.mark.django_db
-def test_find_verified_human_for_site_refuses_user_of_another_site(current_site, field):
-    user = baker.make(auth_models.User, **{field: "jane@example.com"})
+def test_find_verified_human_for_site_returns_user_of_the_site_by_email(
+    current_site, staff_user
+):
+    staff_user.email = "Jane@Example.com"
+    staff_user.save()
+
+    assert find_verified_human_for_site("jane@example.com", current_site) == staff_user
+
+
+@pytest.mark.django_db
+def test_find_verified_human_for_site_refuses_user_of_another_site_by_username(
+    current_site,
+):
+    user = baker.make(auth_models.User, username="jane@example.com")
+    user.profile.sites.add(baker.make(Site))
+
+    with pytest.raises(UnavailableAccountException):
+        find_verified_human_for_site("jane@example.com", current_site)
+
+
+@pytest.mark.django_db
+def test_find_verified_human_for_site_refuses_user_of_another_site_by_email(
+    current_site,
+):
+    user = baker.make(auth_models.User, email="jane@example.com")
     user.profile.sites.add(baker.make(Site))
 
     with pytest.raises(UnavailableAccountException):
