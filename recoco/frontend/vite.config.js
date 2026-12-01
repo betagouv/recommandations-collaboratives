@@ -298,6 +298,7 @@ const config = {
         statistics: resolve('./src/js/apps/statistics.js'),
         advisorConvStyles: resolve('./src/js/styles/advisor-conv.css.js'),
         TooltipLock: resolve('./src/js/components/TooltipLock.js'),
+        TooltipLock: resolve('./src/js/store/moreFilterBtn.js'),
       },
       output: {
         chunkFileNames: undefined,
