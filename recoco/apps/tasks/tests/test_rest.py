@@ -1033,7 +1033,7 @@ def task_viewer(project):
 
 
 @pytest.fixture
-def site_advisor(current_site):
+def site_projects_lister(current_site):
     user = baker.make(auth_models.User)
     assign_perm("sites.list_projects", user, current_site)
     return user
@@ -1051,7 +1051,7 @@ def task_user(project):
     [
         ("task_user", 200),
         ("task_viewer", 200),
-        ("site_advisor", 200),
+        ("site_projects_lister", 200),
         ("staff_user", 200),
         ("random_user", 403),
     ],
@@ -1075,7 +1075,7 @@ def test_who_can_read_task_followups(
     [
         ("task_user", 201),
         ("task_viewer", 403),
-        ("site_advisor", 403),
+        ("site_projects_lister", 403),
         ("staff_user", 201),
         ("random_user", 403),
     ],
