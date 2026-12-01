@@ -222,9 +222,9 @@ class ProjectList(ListCreateAPIView):
 
     `POST` creates a project on the current site.
 
-    The project is submitted on behalf of its owner by the authenticated
-    caller, and skips moderation: it is created already validated, and no one
-    is notified of its submission.
+    The project is recorded as submitted by its owner, and skips moderation:
+    it is created already validated, and no one is notified of its
+    submission.
 
     Two fields differ from the other project endpoints:
 

@@ -111,7 +111,7 @@ def test_bot_creates_a_validated_project(bot_client, service_account, current_si
     assert project.name == "a project"
     assert project.description == "a description"
     assert project.commune == commune
-    assert project.submitted_by == service_account
+    assert project.submitted_by == owner
     assert project.owner == owner
 
     project_site = project.project_sites.get(site=current_site)

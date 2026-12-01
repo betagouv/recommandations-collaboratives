@@ -316,9 +316,9 @@ class NewProjectSerializer(ProjectSerializer):
         # status is not a field of the project, but of its site
         status = validated_data.pop("status")
 
-        # the caller submits the project on behalf of its owner,
-        # cf. onboarding.views.prefill_project_submit
-        validated_data["submitted_by"] = self.current_user
+        # the owner is recorded as the submitter, the bot only shows in the
+        # history as the one who validated the project
+        validated_data["submitted_by"] = owner
 
         project = super().create(validated_data)
 
