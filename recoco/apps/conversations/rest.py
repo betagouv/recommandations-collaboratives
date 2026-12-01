@@ -5,29 +5,17 @@ from django.contrib.auth.models import User
 from django.db.models import Count, Q
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from recoco import verbs
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.apps.projects import models as projects_models
-from recoco.utils import has_perm
 
-from ...rest_api.permissions import BaseConversationPermission
 from . import signals
 from .models import Message, exclude_plugin_only_messages
+from .permissions import CanViewConversation, MessagePermission
 from .serializers import ActivitySerializer, MessageSerializer, ParticipantSerializer
-
-
-class MessagePermission(BaseConversationPermission):
-    def has_object_permission(self, request, view, obj: Message):
-        return request.method in SAFE_METHODS or obj.posted_by == request.user
-
-
-class CanViewConversation(BasePermission):
-    def has_permission(self, request, view):
-        project = projects_models.Project.objects.get(pk=view.kwargs["project_id"])
-        return has_perm(request.user, "projects.view_public_notes", project)
 
 
 class MessageViewSet(viewsets.ModelViewSet):

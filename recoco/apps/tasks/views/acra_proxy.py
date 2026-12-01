@@ -6,13 +6,11 @@ import requests
 import sentry_sdk
 from django.conf import settings
 from rest_framework import status
-from rest_framework.generics import get_object_or_404
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from recoco.apps.projects import models as project_models
-from recoco.utils import has_perm
+from ..permissions import CanManageTasks
 
 logger = logging.getLogger(__name__)
 
@@ -28,14 +26,6 @@ def _acra_headers():
 def _acra_url(path):
     base = settings.ACRA_API_BASE_URL.rstrip("/")
     return f"{base}{path}"
-
-
-class CanManageTasks(BasePermission):
-    def has_permission(self, request, view):
-        project = get_object_or_404(
-            project_models.Project, sites=request.site, pk=view.kwargs["project_id"]
-        )
-        return has_perm(request.user, "projects.manage_tasks", project)
 
 
 class AcraAskView(APIView):

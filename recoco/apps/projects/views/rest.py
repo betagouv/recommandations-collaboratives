@@ -26,6 +26,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from recoco import verbs
+from recoco.apps.conversations.permissions import BaseConversationPermission
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.rest_api.filters import (
     TagsFilterbackend,
@@ -36,7 +37,6 @@ from recoco.rest_api.pagination import (
     LargeResultsSetPagination,
     StandardResultsSetPagination,
 )
-from recoco.rest_api.permissions import BaseConversationPermission
 from recoco.utils import (
     get_group_for_site,
     has_perm,
