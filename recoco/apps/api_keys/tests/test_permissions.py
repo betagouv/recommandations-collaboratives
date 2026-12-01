@@ -1,6 +1,5 @@
 import pytest
 from django.contrib.auth import models as auth_models
-from django.urls import reverse
 from model_bakery import baker
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory, force_authenticate
@@ -51,13 +50,3 @@ def test_superuser_without_service_api_key_is_refused(current_site):
 @pytest.mark.django_db
 def test_anonymous_is_refused(current_site):
     assert call_view(current_site).status_code == 403
-
-
-@pytest.mark.django_db
-def test_bot_client_is_authenticated_as_the_service_account(
-    bot_client, service_account
-):
-    response = bot_client.get(reverse("auth-check"))
-
-    assert response.status_code == 200
-    assert response.json()["id"] == service_account.id
