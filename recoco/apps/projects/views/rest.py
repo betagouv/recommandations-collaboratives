@@ -174,9 +174,9 @@ class ProjectCreate(CreateAPIView):
     - `insee`: the commune is given as an INSEE code rather than as a primary
       key, since that is what identifies a commune unambiguously for an API
       client. An unknown code is rejected with a `400`.
-    - `owner_email`: the owner is given as an email address. If no account
-      exists for it, one is created and added to the current site; the user is
-      then assigned to the project as its owner.
+    - `owner_email`: the owner is given as an email address, which must be the
+      one of an existing account of the current site; the user is then assigned
+      to the project as its owner.
 
     Both are write-only: the created project is returned with its full
     `commune` representation, and without the owner email.
@@ -185,8 +185,8 @@ class ProjectCreate(CreateAPIView):
     to `TO_PROCESS`, which is the status of a project that has been validated
     but not yet processed.
 
-    An account that already exists is only accepted if it belongs to the
-    current site, otherwise the request is rejected with a `400`.
+    No account is ever created: an unknown email, or the one of an account of
+    another site, of a disabled account or of a bot, is rejected with a `400`.
 
     The project history records who validated the project and that its owner
     joined it.
@@ -205,8 +205,8 @@ class ProjectCreate(CreateAPIView):
 class ProjectMembershipCreate(CreateAPIView):
     """Attach a participant, an advisor or an observer to a project
 
-    The person is given by email, in the `email` field, and its account is
-    created if it does not exist yet. The `role` field says how it is attached
+    The person is given by email, in the `email` field, and must already have
+    an account on the current site. The `role` field says how it is attached
     to the project:
 
     - `COLLABORATOR`: a participant, member of the project team;
@@ -218,9 +218,10 @@ class ProjectMembershipCreate(CreateAPIView):
     on this project is a no-op, and still answers a `201`. Attaching an advisor
     as an observer, or the other way around, switches their role.
 
-    As for project creation, an account that already exists is only accepted
-    if it belongs to the current site. The project history records that the
-    person joined, the first time they get the role.
+    No account is ever created: an unknown email, or the one of an account of
+    another site, of a disabled account or of a bot, is rejected with a `400`.
+    The project history records that the person joined, the first time they
+    get the role.
 
     The project has to be one of the current site, and the caller needs the
     `sites.manage_project_members` permission on that site, and must
@@ -232,9 +233,13 @@ class ProjectMembershipCreate(CreateAPIView):
     permission_classes = [IsServiceAPIKey, CanManageProjectMembers]
     serializer_class = ProjectMembershipSerializer
 
+    def create(self, request, *args, **kwargs):
+        # a project of another site answers a 404 before the data is checked
+        self.project = get_object_or_404(models.Project.on_site, pk=self.kwargs["pk"])
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
-        project = get_object_or_404(models.Project.on_site, pk=self.kwargs["pk"])
-        serializer.save(project=project)
+        serializer.save(project=self.project)
 
 
 class ProjectList(ListAPIView):

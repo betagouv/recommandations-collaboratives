@@ -11,8 +11,10 @@ from recoco import verbs
 from recoco.apps.geomatics.models import Commune
 from recoco.apps.geomatics.serializers import CommuneSerializer
 from recoco.apps.home.serializers import UserSerializer
-from recoco.apps.home.utils import get_or_create_user_for_site
-from recoco.apps.home.validators import validate_email_for_site
+from recoco.apps.home.utils import (
+    UnavailableAccountException,
+    get_verified_human_for_site,
+)
 from recoco.apps.invites.models import Invite
 from recoco.apps.tasks import models as task_models
 from recoco.rest_api.serializers import BaseSerializerMixin
@@ -254,6 +256,16 @@ API_PROJECT_STATES = [
 ]
 
 
+def validate_user_for_site(email, site):
+    """Return the user with given email, refusing an unknown or unusable account"""
+    try:
+        return get_verified_human_for_site(email, site)
+    except UnavailableAccountException as exc:
+        raise serializers.ValidationError(
+            "Aucun compte utilisable ici ne correspond à cette adresse."
+        ) from exc
+
+
 class NewProjectSerializer(ProjectSerializer):
     """Create an already validated project, on the current site"""
 
@@ -280,7 +292,7 @@ class NewProjectSerializer(ProjectSerializer):
     )
 
     def validate_owner_email(self, value):
-        return validate_email_for_site(value, self.current_site)
+        return validate_user_for_site(value, self.current_site)
 
     def validate(self, data):
         insee = data["insee"]
@@ -300,7 +312,7 @@ class NewProjectSerializer(ProjectSerializer):
     @transaction.atomic
     def create(self, validated_data):
         validated_data.pop("insee")
-        owner_email = validated_data.pop("owner_email")
+        owner = validated_data.pop("owner_email")
         # status is not a field of the project, but of its site
         status = validated_data.pop("status")
 
@@ -315,7 +327,6 @@ class NewProjectSerializer(ProjectSerializer):
             site=self.current_site, status=status, is_origin=True
         )
 
-        owner = get_or_create_user_for_site(owner_email, self.current_site)
         assign_collaborator(owner, project, is_owner=True)
 
         # keep the project history as the moderation and the invitation would,
@@ -350,11 +361,11 @@ class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
     role = serializers.ChoiceField(choices=Invite.INVITE_ROLES)
 
     def validate_email(self, value):
-        return validate_email_for_site(value, self.current_site)
+        return validate_user_for_site(value, self.current_site)
 
     @transaction.atomic
     def create(self, validated_data):
-        user = get_or_create_user_for_site(validated_data["email"], self.current_site)
+        user = validated_data["email"]
         project = validated_data["project"]
         role = validated_data["role"]
 
@@ -374,7 +385,8 @@ class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
                 target=project,
             )
 
-        return validated_data
+        # the email was validated into its user, answer with the email given
+        return {**validated_data, "email": self.initial_data["email"]}
 
 
 class ProjectForListSerializer(BaseSerializerMixin):

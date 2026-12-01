@@ -144,6 +144,18 @@ def find_verified_human_for_site(email, site):
     return users.first()
 
 
+def get_verified_human_for_site(email, site):
+    """Return the user with given email, whose account must be usable on the site"""
+    user = find_verified_human_for_site(email, site)
+
+    if user is None:
+        raise UnavailableAccountException(
+            "Aucun compte utilisable ici ne correspond à cette adresse."
+        )
+
+    return user
+
+
 @transaction.atomic
 def get_or_create_user_for_site(email, site):
     """Return the user with given email, created on the site if needed"""
