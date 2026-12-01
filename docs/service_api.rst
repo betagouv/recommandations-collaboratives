@@ -34,7 +34,8 @@ Overview
    * - ``api_keys.permissions.IsServiceAPIKey``
      - reserve a view to bots
    * - ``home.utils.find_verified_human_for_site``
-     - find the person behind an email, without creating anything
+     - find the person behind an email, refusing bots, disabled accounts and
+       accounts of other sites, without creating anything
    * - ``home.utils.get_or_create_user_for_site``
      - same, creating the account if there is none
    * - ``home.utils.UnavailableAccountException``
@@ -86,7 +87,7 @@ Give the bot an object permission on the site:
 
     from guardian.shortcuts import assign_perm
 
-    assign_perm("sites.manage_project_contacts", bot, site)
+    assign_perm("sites.manage_project_members", bot, site)
 
 A global permission would apply to every site, so it is refused for bots. The
 key and the permission are both per site: a bot working on two sites needs both
@@ -96,8 +97,8 @@ of them twice.
 Adding an endpoint
 ==================
 
-The example below is fictional: it lets a bot attach a contact, given by email,
-to a project.
+The example below lets a bot add a member, given by email, to a project. It is
+simplified, to show the pattern.
 
 1. The permission
 -----------------
@@ -108,8 +109,8 @@ Declare one permission per action in ``create_site_permissions``, in
 .. code-block:: python
 
     auth_models.Permission.objects.get_or_create(
-        codename="manage_project_contacts",
-        name="Can attach contacts to projects for site",
+        codename="manage_project_members",
+        name="Can add members to projects for site",
         content_type=site_ct,
     )
 
@@ -120,10 +121,10 @@ Then write one plain permission class, next to the views:
 
 .. code-block:: python
 
-    class CanManageProjectContacts(permissions.BasePermission):
+    class CanManageProjectMembers(permissions.BasePermission):
         def has_permission(self, request, view):
             return has_perm(
-                request.user, "sites.manage_project_contacts", request.site
+                request.user, "sites.manage_project_members", request.site
             )
 
 Always check against ``request.site``. ``has_perm`` trusts the object it is
@@ -134,12 +135,12 @@ given, and passing an object of another site can wrongly grant access.
 
 .. code-block:: python
 
-    class ProjectContactCreate(CreateAPIView):
-        """Attach a contact to a project of the current site"""
+    class ProjectMemberCreate(CreateAPIView):
+        """Add a member to a project of the current site"""
 
         authentication_classes = WITH_SERVICE_API_KEY
-        permission_classes = [IsServiceAPIKey, CanManageProjectContacts]
-        serializer_class = ProjectContactSerializer
+        permission_classes = [IsServiceAPIKey, CanManageProjectMembers]
+        serializer_class = ProjectMemberSerializer
 
         def perform_create(self, serializer):
             project = get_object_or_404(models.Project.on_site, pk=self.kwargs["pk"])
@@ -154,7 +155,7 @@ given, and passing an object of another site can wrongly grant access.
     person, as site admins hold every permission of their site and superusers
     hold them all.
 
-``CanManageProjectContacts``
+``CanManageProjectMembers``
     What the bot is *allowed to do*. ``IsServiceAPIKey`` is not enough: any key
     of the site would go through.
 
@@ -169,15 +170,15 @@ For a function view:
 
     @api_view(["POST"])
     @authentication_classes(WITH_SERVICE_API_KEY)
-    @permission_classes([IsServiceAPIKey, CanManageProjectContacts])
-    def project_contact_create(request, pk): ...
+    @permission_classes([IsServiceAPIKey, CanManageProjectMembers])
+    def project_member_create(request, pk): ...
 
 3. The serializer
 -----------------
 
 .. code-block:: python
 
-    class ProjectContactSerializer(BaseSerializerMixin, serializers.Serializer):
+    class ProjectMemberSerializer(BaseSerializerMixin, serializers.Serializer):
         email = serializers.EmailField(max_length=150)
 
         def validate_email(self, value):
@@ -193,7 +194,9 @@ For a function view:
 
 ``BaseSerializerMixin`` provides ``current_site`` and ``current_user``, the
 latter being the bot. ``validate_email_for_site`` turns a refusal into a
-``400``; the account is only created once all the data is valid.
+``400`` on the ``email`` field; the account is only created once all the data is
+valid. It is a ``400`` and not a ``403``: the bot is allowed to make the call,
+it is the email it sent that cannot be used.
 
 4. The route
 ------------
@@ -203,9 +206,9 @@ In ``recoco/rest_api/urls.py``:
 .. code-block:: python
 
     path(
-        "projects/<int:pk>/contacts/",
-        projects_rest.ProjectContactCreate.as_view(),
-        name="projects-contacts-create",
+        "projects/<int:pk>/members/",
+        projects_rest.ProjectMemberCreate.as_view(),
+        name="projects-members-create",
     ),
 
 
@@ -237,15 +240,16 @@ Use the two helpers instead of querying ``User`` by email.
 The exception is ``UnavailableAccountException``. It is raised as soon as one of
 the matching accounts cannot be used.
 
-The username and main email are matched regardless of case. A secondary address
-only counts once verified: anyone can add the address of someone else to their
-account, and would then receive what is meant for that person.
+The username and main email are matched regardless of case. Accounts are now
+limited to one address (``ACCOUNT_MAX_EMAIL_ADDRESSES``), but older ones may
+still hold others: those only count once verified, since anyone could add the
+address of someone else to their account.
 
 .. note::
 
-    The username and main email are trusted as is: "verified" in
-    ``find_verified_human_for_site`` is about secondary addresses. Finding an
-    account does not prove that its owner confirmed the main email.
+    The username and main email are trusted as is: "verified" is about those
+    other addresses. Finding an account does not prove that its owner confirmed
+    the main email.
 
 A new account has a lowercased email, no usable password, and access to the
 site. Nobody is notified by the helpers.
@@ -276,10 +280,6 @@ Responses
    * - ``429``
      - too many requests
 
-An authentication failure answers ``403`` and not ``401``: ``401`` needs a
-``WWW-Authenticate`` header, taken from the first authentication class, and
-``SessionAuthentication`` has none.
-
 Bots follow the ``user_but_exception`` rate, except those in a
 ``<site>_trusted_bot`` group. That group only lifts the rate limit, it gives no
 permission.
@@ -301,14 +301,14 @@ test grants one.
 .. code-block:: python
 
     @pytest.mark.django_db
-    def test_bot_attaches_contact(
+    def test_bot_adds_member(
         bot_client, service_account, current_site, make_project
     ):
         project = make_project(site=current_site)
-        assign_perm("sites.manage_project_contacts", service_account, current_site)
+        assign_perm("sites.manage_project_members", service_account, current_site)
 
         response = bot_client.post(
-            reverse("projects-contacts-create", args=[project.pk]),
+            reverse("projects-members-create", args=[project.pk]),
             data={"email": "jane@example.com"},
         )
 
