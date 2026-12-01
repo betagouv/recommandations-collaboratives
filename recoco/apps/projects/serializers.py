@@ -270,7 +270,7 @@ class NewProjectSerializer(ProjectSerializer):
     """Create an already validated project, on the current site"""
 
     class Meta(ProjectSerializer.Meta):
-        fields = ProjectSerializer.Meta.fields + ["insee", "owner_email"]
+        fields = ProjectSerializer.Meta.fields + ["insee", "postcode", "owner_email"]
         read_only_fields = ProjectSerializer.Meta.read_only_fields + [
             "created_on",
             "updated_on",
@@ -278,8 +278,18 @@ class NewProjectSerializer(ProjectSerializer):
             "is_diagnostic_done",
         ]
 
+    # the same fields as the onboarding form asks, cf. onboarding.forms
     insee = serializers.CharField(max_length=5, write_only=True)
+    postcode = serializers.CharField(max_length=5, write_only=True)
     owner_email = serializers.EmailField(max_length=150, write_only=True)
+
+    # read only on the parent serializer
+    latitude = serializers.FloatField(
+        source="location_y", required=False, min_value=-90, max_value=90
+    )
+    longitude = serializers.FloatField(
+        source="location_x", required=False, min_value=-180, max_value=180
+    )
 
     description = serializers.CharField(required=True)
     tags = TagListSerializerField(required=False)
@@ -295,12 +305,22 @@ class NewProjectSerializer(ProjectSerializer):
         return validate_user_for_site(value, self.current_site)
 
     def validate(self, data):
-        insee = data["insee"]
+        if ("location_y" in data) != ("location_x" in data):
+            raise serializers.ValidationError(
+                "Latitude and longitude must be given together."
+            )
 
-        commune = Commune.get_by_insee_code(insee)
+        insee = data["insee"]
+        postcode = data["postcode"]
+
+        # an insee code can have several postcodes, each its own commune
+        commune = Commune.objects.filter(insee=insee, postal=postcode).first()
         if commune is None:
             raise serializers.ValidationError(
-                {"insee": f"No commune found for insee code '{insee}'."}
+                {
+                    "insee": f"No commune found for insee code '{insee}' "
+                    f"and postcode '{postcode}'."
+                }
             )
 
         # commune is read only on the parent serializer, it is only writable
@@ -312,6 +332,7 @@ class NewProjectSerializer(ProjectSerializer):
     @transaction.atomic
     def create(self, validated_data):
         validated_data.pop("insee")
+        validated_data.pop("postcode")
         owner = validated_data.pop("owner_email")
         # status is not a field of the project, but of its site
         status = validated_data.pop("status")

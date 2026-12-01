@@ -226,17 +226,23 @@ class ProjectList(ListCreateAPIView):
     it is created already validated, and no one is notified of its
     submission.
 
-    Two fields differ from the other project endpoints:
+    The required fields are those of the onboarding form: `name`,
+    `description`, `insee`, `postcode` and `owner_email`. Three of them differ
+    from the other project endpoints:
 
-    - `insee`: the commune is given as an INSEE code rather than as a primary
-      key, since that is what identifies a commune unambiguously for an API
-      client. An unknown code is rejected with a `400`.
+    - `insee` and `postcode`: the commune is given by its INSEE code and its
+      postcode rather than as a primary key, since an INSEE code can cover
+      several postcodes. A pair that matches no commune is rejected with a
+      `400`.
     - `owner_email`: the owner is given as an email address, which must be the
       one of an existing account of the current site; the user is then assigned
       to the project as its owner.
 
-    Both are write-only: the created project is returned with its full
+    They are write-only: the created project is returned with its full
     `commune` representation, and without the owner email.
+
+    The `location` address is optional, as are `latitude` and `longitude`,
+    which have to be given together.
 
     The `status` of the project on the current site can be given, and defaults
     to `TO_PROCESS`, which is the status of a project that has been validated
