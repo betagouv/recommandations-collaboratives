@@ -10,6 +10,7 @@ from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 
 from . import utils
+from .bots import is_bot
 from .config import (
     EMAIL_CONFIRMATION_FLOW_SESSION_KEY,
     EMAIL_CONFIRMED_BY_LOGIN_CODE_ATTR,
@@ -117,6 +118,9 @@ class UVAccountAdapter(allauth_adapter.DefaultAccountAdapter):
         signup,
         redirect_url,
     ):
+        # Refuse bots since they are only allowed to authenticate using their API key.
+        if is_bot(user.pk):
+            return self.respond_user_inactive(request, user)
         # this is to easily skip to controlled second step signup form.
         # might be cleaner through a custom login stage conditionned by signup arg
         if redirect_url == reverse_lazy("advisor-access-request"):
