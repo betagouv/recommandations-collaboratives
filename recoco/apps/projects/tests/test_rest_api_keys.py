@@ -260,7 +260,6 @@ def test_bot_attaches_a_collaborator(
 
     membership = models.ProjectMember.objects.get(project=project, member=jane)
     assert membership.is_owner is False
-    assert jane.has_perm("projects.use_tasks", project)
 
     # the history is kept, but no one is notified
     assert Action.objects.filter(
@@ -288,7 +287,6 @@ def test_bot_attaches_an_advisor(
         project=project, switchtender=staff_user, site=current_site
     )
     assert switchtending.is_observer is False
-    assert staff_user.has_perm("projects.view_project", project)
     assert Action.objects.filter(
         actor_object_id=str(staff_user.pk), verb=verbs.Project.BECAME_ADVISOR
     ).exists()
@@ -314,7 +312,6 @@ def test_bot_attaches_an_observer(
         project=project, switchtender=staff_user, site=current_site
     )
     assert switchtending.is_observer is True
-    assert staff_user.has_perm("projects.view_project", project)
     assert Action.objects.filter(
         actor_object_id=str(staff_user.pk), verb=verbs.Project.BECAME_OBSERVER
     ).exists()

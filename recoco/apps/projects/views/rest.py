@@ -204,7 +204,9 @@ class ProjectMembershipCreate(CreateAPIView):
 
     def create(self, request, *args, **kwargs):
         # a project of another site answers a 404 before the data is checked
-        self.project = get_object_or_404(models.Project.on_site, pk=self.kwargs["pk"])
+        self.project = get_object_or_404(
+            models.Project.on_site, pk=self.kwargs["project_id"]
+        )
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):

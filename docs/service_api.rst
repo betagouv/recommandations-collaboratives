@@ -143,7 +143,9 @@ given, and passing an object of another site can wrongly grant access.
         serializer_class = ProjectMemberSerializer
 
         def perform_create(self, serializer):
-            project = get_object_or_404(models.Project.on_site, pk=self.kwargs["pk"])
+            project = get_object_or_404(
+                models.Project.on_site, pk=self.kwargs["project_id"]
+            )
             serializer.save(project=project)
 
 ``authentication_classes``
@@ -171,7 +173,7 @@ For a function view:
     @api_view(["POST"])
     @authentication_classes(WITH_SERVICE_API_KEY)
     @permission_classes([IsServiceAPIKey, CanManageProjectMembers])
-    def project_member_create(request, pk): ...
+    def project_member_create(request, project_id): ...
 
 3. The serializer
 -----------------
@@ -206,7 +208,7 @@ In ``recoco/rest_api/urls.py``:
 .. code-block:: python
 
     path(
-        "projects/<int:pk>/members/",
+        "projects/<int:project_id>/members/",
         projects_rest.ProjectMemberCreate.as_view(),
         name="projects-members-create",
     ),

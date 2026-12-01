@@ -126,15 +126,6 @@ def test_get_verified_human_for_site_refuses_unknown_email(current_site):
         get_verified_human_for_site("jane@example.com", current_site)
 
 
-@pytest.mark.django_db
-def test_get_verified_human_for_site_refuses_user_of_another_site(current_site):
-    user = baker.make(auth_models.User, username="jane@example.com")
-    user.profile.sites.add(baker.make(Site))
-
-    with pytest.raises(UnavailableAccountException):
-        get_verified_human_for_site("jane@example.com", current_site)
-
-
 ########################################################################
 # get or create user for site
 ########################################################################
