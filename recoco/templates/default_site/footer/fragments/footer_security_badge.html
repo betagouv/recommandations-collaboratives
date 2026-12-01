@@ -1,0 +1,18 @@
+{% load static %}
+<div class="fr-col-12 fr-col-sm-3 fr-col-md-2">
+    <h3 class="fr-footer__top-cat">Sécurité</h3>
+    <ul class="fr-footer__top-list">
+        <li>
+            <a href="{% url 'security' %}"
+               class="fr-footer__top-link"
+               data-test-id="footer-security-badge">
+                <img src="{% static 'img/security/tampon-homologation-mss.png' %}"
+                     alt=""
+                     width="80"
+                     height="80"
+                     class="d-block fr-mb-1w">
+                Service homologué avec MonServiceSécurisé (ANSSI) jusqu'au 30/10/2029
+            </a>
+        </li>
+    </ul>
+</div>
