@@ -250,6 +250,10 @@ account, and would then receive what is meant for that person.
 A new account has a lowercased email, no usable password, and access to the
 site. Nobody is notified by the helpers.
 
+``get_or_create_user_for_site`` creates the account and gives it the site in one
+transaction. Two calls for the same new email at the same time still collide on
+the unique username: the second one raises ``IntegrityError``.
+
 
 Responses
 =========

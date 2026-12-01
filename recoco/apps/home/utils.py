@@ -144,6 +144,7 @@ def find_verified_user_for_site(email, site):
     return users.first()
 
 
+@transaction.atomic
 def get_or_create_user_for_site(email, site):
     """Return the user with given email, created on the site if needed"""
     user = find_verified_user_for_site(email, site)
