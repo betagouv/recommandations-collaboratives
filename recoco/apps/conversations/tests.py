@@ -191,6 +191,26 @@ def test_who_can_see_participants(
         assert response.status_code == res_code
 
 
+@pytest.mark.parametrize("project_id", ["999999", "not-an-id"])
+@pytest.mark.parametrize(
+    "url_name,method",
+    [
+        ("projects-conversations-messages-list", "get"),
+        ("projects-conversations-activities-list", "get"),
+        ("projects-conversations-participants-list", "get"),
+        ("projects-documents-list", "post"),
+    ],
+)
+@pytest.mark.django_db
+def test_conversations_answer_404_on_unknown_project(
+    url_name, method, project_id, random_user, client
+):
+    url = reverse(url_name, args=[project_id])
+    with login(client, user=random_user):
+        response = getattr(client, method)(url)
+        assert response.status_code == 404
+
+
 #####--- actions ---#####
 
 

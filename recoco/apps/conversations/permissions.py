@@ -1,3 +1,4 @@
+from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from recoco.apps.projects import models as projects_models
@@ -14,7 +15,9 @@ class BaseConversationPermission(BasePermission):
     """
 
     def has_permission(self, request, view):
-        project = projects_models.Project.objects.get(pk=view.kwargs["project_id"])
+        project = get_object_or_404(
+            projects_models.Project.objects, pk=view.kwargs["project_id"]
+        )
         if request.method in SAFE_METHODS:
             return has_perm(request.user, "projects.view_public_notes", project)
         return has_perm(request.user, "projects.use_public_notes", project)
@@ -39,5 +42,7 @@ class CanViewConversation(BasePermission):
     """
 
     def has_permission(self, request, view):
-        project = projects_models.Project.objects.get(pk=view.kwargs["project_id"])
+        project = get_object_or_404(
+            projects_models.Project.objects, pk=view.kwargs["project_id"]
+        )
         return has_perm(request.user, "projects.view_public_notes", project)
