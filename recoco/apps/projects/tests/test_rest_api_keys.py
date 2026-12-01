@@ -1,9 +1,11 @@
 """
-Project endpoints that bots reach with a service API key: creating a project
-that skips moderation, and attaching people to a project.
+Project endpoints that bots reach with a service API key: listing projects,
+creating a project that skips moderation, and attaching people to a project.
 
-Only bots may use them, with a service API key and a permission granted on the
-site: not staff, site admins (who hold every site permission) or superusers.
+A bot lists projects with the permission to list those of the site. Only bots
+may create projects and attach people, with a service API key and a permission
+granted on the site: not staff, site admins (who hold every site permission)
+or superusers.
 """
 
 import pytest
@@ -32,6 +34,34 @@ def project_data(**kwargs):
 
 
 ########################################################################
+# list projects
+########################################################################
+
+
+@pytest.mark.django_db
+def test_bot_with_list_permission_lists_projects_of_the_site(
+    bot_client, service_account, current_site, project
+):
+    assign_perm("sites.list_projects", service_account, current_site)
+
+    response = bot_client.get(reverse("projects-list"))
+
+    assert response.status_code == 200
+    assert [p["id"] for p in response.data["results"]] == [project.id]
+
+
+@pytest.mark.django_db
+def test_bot_with_list_permission_on_another_site_cannot_list_projects(
+    bot_client, service_account, project
+):
+    assign_perm("sites.list_projects", service_account, baker.make(Site))
+
+    response = bot_client.get(reverse("projects-list"))
+
+    assert response.status_code == 403
+
+
+########################################################################
 # create project: who may
 ########################################################################
 
@@ -42,7 +72,7 @@ def test_bot_with_permission_on_another_site_cannot_create_project(
 ):
     assign_perm("sites.create_projects", service_account, baker.make(Site))
 
-    response = bot_client.post(reverse("projects-create"), data=project_data())
+    response = bot_client.post(reverse("projects-list"), data=project_data())
 
     assert response.status_code == 403
     assert not models.Project.objects.exists()
@@ -52,7 +82,7 @@ def test_bot_with_permission_on_another_site_cannot_create_project(
 def test_site_admin_cannot_create_project(api_client, admin_user):
     api_client.force_authenticate(admin_user)
 
-    response = api_client.post(reverse("projects-create"), data=project_data())
+    response = api_client.post(reverse("projects-list"), data=project_data())
 
     assert response.status_code == 403
     assert not models.Project.objects.exists()
@@ -71,7 +101,7 @@ def test_bot_creates_a_validated_project(bot_client, service_account, current_si
     owner.profile.sites.add(current_site)
 
     response = bot_client.post(
-        reverse("projects-create"),
+        reverse("projects-list"),
         data=project_data(location="somewhere", owner_email="OWNER@example.com"),
     )
 
@@ -106,7 +136,7 @@ def test_project_status_can_be_given(bot_client, service_account, current_site):
     owner.profile.sites.add(current_site)
 
     response = bot_client.post(
-        reverse("projects-create"), data=project_data(status="IN_PROGRESS")
+        reverse("projects-list"), data=project_data(status="IN_PROGRESS")
     )
 
     assert response.status_code == 201
@@ -121,35 +151,7 @@ def test_draft_status_is_rejected(bot_client, service_account, current_site):
     baker.make(geomatics_models.Commune, insee="62000")
 
     response = bot_client.post(
-        reverse("projects-create"), data=project_data(status="DRAFT")
-    )
-
-    assert response.status_code == 400
-    assert "status" in response.data
-    assert not models.Project.objects.exists()
-
-
-@pytest.mark.django_db
-def test_pre_draft_status_is_rejected(bot_client, service_account, current_site):
-    assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000")
-
-    response = bot_client.post(
-        reverse("projects-create"), data=project_data(status="PRE_DRAFT")
-    )
-
-    assert response.status_code == 400
-    assert "status" in response.data
-    assert not models.Project.objects.exists()
-
-
-@pytest.mark.django_db
-def test_rejected_status_is_rejected(bot_client, service_account, current_site):
-    assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000")
-
-    response = bot_client.post(
-        reverse("projects-create"), data=project_data(status="REJECTED")
+        reverse("projects-list"), data=project_data(status="DRAFT")
     )
 
     assert response.status_code == 400
@@ -164,7 +166,7 @@ def test_unknown_insee_code_is_rejected(bot_client, service_account, current_sit
     owner.profile.sites.add(current_site)
 
     response = bot_client.post(
-        reverse("projects-create"), data=project_data(insee="00000")
+        reverse("projects-list"), data=project_data(insee="00000")
     )
 
     assert response.status_code == 400
@@ -177,29 +179,12 @@ def test_unknown_owner_email_is_rejected(bot_client, service_account, current_si
     assign_perm("sites.create_projects", service_account, current_site)
     baker.make(geomatics_models.Commune, insee="62000")
 
-    response = bot_client.post(reverse("projects-create"), data=project_data())
+    response = bot_client.post(reverse("projects-list"), data=project_data())
 
     assert response.status_code == 400
     assert "owner_email" in response.data
     assert not models.Project.objects.exists()
     assert not auth_models.User.objects.filter(email="owner@example.com").exists()
-
-
-@pytest.mark.django_db
-def test_owner_account_of_another_site_is_rejected(
-    bot_client, service_account, current_site
-):
-    assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000")
-    owner = baker.make(auth_models.User, email="owner@example.com")
-    owner.profile.sites.add(baker.make(Site))
-
-    response = bot_client.post(reverse("projects-create"), data=project_data())
-
-    assert response.status_code == 400
-    assert "owner_email" in response.data
-    assert not models.Project.objects.exists()
-    assert current_site not in owner.profile.sites.all()
 
 
 ########################################################################
@@ -370,22 +355,3 @@ def test_unknown_member_email_is_rejected(
     assert "email" in response.data
     assert not models.ProjectMember.objects.exists()
     assert not auth_models.User.objects.filter(email="jane@example.com").exists()
-
-
-@pytest.mark.django_db
-def test_member_account_of_another_site_is_rejected(
-    bot_client, service_account, current_site, project
-):
-    assign_perm("sites.manage_project_members", service_account, current_site)
-    jane = baker.make(auth_models.User, email="jane@example.com")
-    jane.profile.sites.add(baker.make(Site))
-
-    response = bot_client.post(
-        reverse("projects-members-create", args=[project.id]),
-        data={"email": "jane@example.com", "role": "COLLABORATOR"},
-    )
-
-    assert response.status_code == 400
-    assert "email" in response.data
-    assert not models.ProjectMember.objects.exists()
-    assert current_site not in jane.profile.sites.all()

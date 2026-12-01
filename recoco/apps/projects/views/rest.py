@@ -20,7 +20,11 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from notifications import models as notifications_models
 from rest_framework import mixins, permissions, status, viewsets
-from rest_framework.generics import CreateAPIView, ListAPIView, RetrieveAPIView
+from rest_framework.generics import (
+    CreateAPIView,
+    ListCreateAPIView,
+    RetrieveAPIView,
+)
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -71,6 +75,11 @@ from ..serializers import (
 ########################################################################
 # Project API
 ########################################################################
+
+
+class CanListProjects(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_perm(request.user, "sites.list_projects", request.site)
 
 
 class CanCreateProjects(permissions.BasePermission):
@@ -162,46 +171,6 @@ class ProjectDetail(
         return Response(write_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class ProjectCreate(CreateAPIView):
-    """Create a project on the current site
-
-    The project is submitted on behalf of its owner by the authenticated
-    caller, and skips moderation: it is created already validated, and no one
-    is notified of its submission.
-
-    Two fields differ from the other project endpoints:
-
-    - `insee`: the commune is given as an INSEE code rather than as a primary
-      key, since that is what identifies a commune unambiguously for an API
-      client. An unknown code is rejected with a `400`.
-    - `owner_email`: the owner is given as an email address, which must be the
-      one of an existing account of the current site; the user is then assigned
-      to the project as its owner.
-
-    Both are write-only: the created project is returned with its full
-    `commune` representation, and without the owner email.
-
-    The `status` of the project on the current site can be given, and defaults
-    to `TO_PROCESS`, which is the status of a project that has been validated
-    but not yet processed.
-
-    No account is ever created: an unknown email, or the one of an account of
-    another site, of a disabled account or of a bot, is rejected with a `400`.
-
-    The project history records who validated the project and that its owner
-    joined it.
-
-    The caller needs the `sites.create_projects` permission on the current
-    site, and must authenticate with a service API key: only bots may create
-    projects this way, not even site admins or superusers. No site group holds
-    the permission, it is granted per site to bots.
-    """
-
-    authentication_classes = WITH_SERVICE_API_KEY
-    permission_classes = [IsServiceAPIKey, CanCreateProjects]
-    serializer_class = NewProjectSerializer
-
-
 class ProjectMembershipCreate(CreateAPIView):
     """Attach a participant, an advisor or an observer to a project
 
@@ -242,11 +211,48 @@ class ProjectMembershipCreate(CreateAPIView):
         serializer.save(project=self.project)
 
 
-class ProjectList(ListAPIView):
-    """List all user projects"""
+class ProjectList(ListCreateAPIView):
+    """List the projects of the user, or create a project on the current site
 
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = ProjectForListSerializer
+    `GET` lists the projects visible to the authenticated user. A bot needs
+    the `sites.list_projects` permission on the current site, and then sees
+    the projects of the site as a person holding it would.
+
+    `POST` creates a project on the current site.
+
+    The project is submitted on behalf of its owner by the authenticated
+    caller, and skips moderation: it is created already validated, and no one
+    is notified of its submission.
+
+    Two fields differ from the other project endpoints:
+
+    - `insee`: the commune is given as an INSEE code rather than as a primary
+      key, since that is what identifies a commune unambiguously for an API
+      client. An unknown code is rejected with a `400`.
+    - `owner_email`: the owner is given as an email address, which must be the
+      one of an existing account of the current site; the user is then assigned
+      to the project as its owner.
+
+    Both are write-only: the created project is returned with its full
+    `commune` representation, and without the owner email.
+
+    The `status` of the project on the current site can be given, and defaults
+    to `TO_PROCESS`, which is the status of a project that has been validated
+    but not yet processed.
+
+    No account is ever created: an unknown email, or the one of an account of
+    another site, of a disabled account or of a bot, is rejected with a `400`.
+
+    The project history records who validated the project and that its owner
+    joined it.
+
+    The caller needs the `sites.create_projects` permission on the current
+    site, and must authenticate with a service API key: only bots may create
+    projects this way, not even site admins or superusers. No site group holds
+    the permission, it is granted per site to bots.
+    """
+
+    authentication_classes = WITH_SERVICE_API_KEY
     pagination_class = StandardResultsSetPagination
     filter_backends = [
         TagsFilterbackend,
@@ -259,6 +265,18 @@ class ProjectList(ListAPIView):
         # todo filter should not be necessary after cleaning recoco_sync 2122
         DefaultNoDeletedFilter,
     ]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsServiceAPIKey(), CanCreateProjects()]
+        # people see the projects they are given access to, bots need the
+        # permission to list the projects of the site
+        return [(permissions.IsAuthenticated & (~IsServiceAPIKey | CanListProjects))()]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return NewProjectSerializer
+        return ProjectForListSerializer
 
     def get_queryset(self):
         return (
