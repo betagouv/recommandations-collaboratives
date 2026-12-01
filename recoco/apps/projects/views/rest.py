@@ -24,6 +24,7 @@ from drf_spectacular.utils import extend_schema
 from notifications import models as notifications_models
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.exceptions import ValidationError
+from rest_framework.filters import OrderingFilter
 from rest_framework.generics import (
     GenericAPIView,
     ListCreateAPIView,
@@ -248,9 +249,11 @@ class ProjectListCreate(ListCreateAPIView):
 
     authentication_classes = WITH_SERVICE_API_KEY
     pagination_class = StandardResultsSetPagination
+    ordering_fields = ["created_on"]
     filter_backends = [
         TagsFilterbackend,
         WatsonSearchFilter,
+        OrderingFilter,
         DepartmentsFilter,
         ProjectActivityFilter,
         ProjectSiteStatusFilter,
