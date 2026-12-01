@@ -1,54 +1,61 @@
 # encoding: utf-8
 
 """
-Management command to update projects after commune loading
+Management command to update communes and projects after commune merges
 
+This command relies on the INSEE "Code officiel géographique" (COG) file
+listing the events that happened to communes since 1943
+(v_mvt_commune_<year>.csv):
 
-This command relies on the CSV file listing defunct commune INSEE codes and
-their replacement, available from La Poste:
-
-https://datanova.laposte.fr/datasets/laposte-commnouv
-(can be also found on datagouv)
+https://www.insee.fr/fr/information/8740218
+(can be also found on datagouv: "Code officiel géographique")
 
 authors: guillaume.libersat@beta.gouv.fr
 created: 2026-04-10
 """
 
 import csv
+from collections import defaultdict
 
 from django.core.management.base import BaseCommand
 
 from recoco.apps.geomatics import models as geomatics_models
 from recoco.apps.projects import models as project_models
 
-DATE_COL = "Date"
+MOD_COL = "MOD"
+DATE_COL = "DATE_EFF"
+TYPE_BEFORE_COL = "TYPECOM_AV"
+CODE_BEFORE_COL = "COM_AV"
+TYPE_AFTER_COL = "TYPECOM_AP"
+CODE_AFTER_COL = "COM_AP"
+NAME_AFTER_COL = "LIBELLE_AP"
 
-MONTHS = {
-    "JANVIER": 1,
-    "FÉVRIER": 2,
-    "MARS": 3,
-    "AVRIL": 4,
-    "MAI": 5,
-    "JUIN": 6,
-    "JUILLET": 7,
-    "AOÛT": 8,
-    "SEPTEMBRE": 9,
-    "OCTOBRE": 10,
-    "NOVEMBRE": 11,
-    "DÉCEMBRE": 12,
+COMMUNE = "COM"
+
+# Events where a commune is absorbed by, or renumbered into, another commune.
+# Others (creations, restorations, suppressions) do not give a single
+# successor: 21 (restoration) for instance goes from the merged commune to
+# each restored commune.
+SUCCESSION_MODS = {
+    "31",  # fusion simple
+    "32",  # création de commune nouvelle
+    "33",  # fusion association
+    "34",  # transformation de fusion association en fusion simple
+    "41",  # changement de code dû à un changement de département
+    "50",  # changement de code dû à un transfert de chef-lieu
 }
-
-OLD_INSEE_COL = "Code INSEE Commune Déléguée (non actif)"
-NEW_INSEE_COL = "Code INSEE Commune Nouvelle"
-NEW_NAME_COL = "Nom Commune Nouvelle Siège"
-NEW_POSTAL_COL = "Adresse 2016 - L6 Code Postal"
+SUPPRESSION_MOD = "30"
 
 
 class Command(BaseCommand):
-    help = "Update communes and projects after commune merges"
+    help = "Update communes and projects after commune merges, from the INSEE COG"
 
     def add_arguments(self, parser):
-        parser.add_argument("filename", type=str)
+        parser.add_argument(
+            "filename",
+            type=str,
+            help="COG commune events file (v_mvt_commune_<year>.csv)",
+        )
         parser.add_argument(
             "--dry-run",
             action="store_true",
@@ -72,20 +79,6 @@ class Command(BaseCommand):
         self.stdout.write(f"Warnings:          {warned}")
 
 
-def parse_date(date_str):
-    """Return a (year, month) tuple for sorting; unknown dates sort last."""
-    parts = date_str.strip().upper().split()
-    if len(parts) == 2:
-        month = MONTHS.get(parts[0])
-        try:
-            year = int(parts[1])
-        except ValueError:
-            year = None
-        if month and year:
-            return (year, month)
-    return (9999, 99)
-
-
 def dept_code_from_insee(insee):
     """Derive department code from a 5-char INSEE commune code."""
     if insee[:2] in ("2A", "2B"):
@@ -95,17 +88,77 @@ def dept_code_from_insee(insee):
     return insee[:2]
 
 
-def merge_communes(filename, dry_run, stdout):
-    mappings = {}  # old_insee -> (new_insee, new_postal, new_name)
+def read_events(filename):
+    """Read COG events and return them grouped by effective date, oldest first"""
+    events = defaultdict(list)
     with open(filename, newline="", encoding="utf-8") as f:
-        rows = sorted(csv.DictReader(f), key=lambda r: parse_date(r[DATE_COL]))
-    for row in rows:
-        old = row[OLD_INSEE_COL].strip()
-        new = row[NEW_INSEE_COL].strip()
-        postal = row[NEW_POSTAL_COL].strip()
-        name = row[NEW_NAME_COL].strip().rstrip(" *")
-        if old and new and old not in mappings:
-            mappings[old] = (new, postal, name)
+        for row in csv.DictReader(f):
+            events[row[DATE_COL]].append(row)
+    return [events[date] for date in sorted(events)]
+
+
+def build_successions(filename):
+    """Replay COG events and return the state they lead to.
+
+    Returns (successors, dead, names):
+    - successors: commune code -> code that replaced it, for communes that no
+      longer exist and were absorbed or renumbered;
+    - dead: codes of communes that no longer exist without a single successor;
+    - names: current name of each commune code.
+    """
+    successors = {}
+    dead = set()
+    names = {}
+
+    for rows in read_events(filename):
+        moves = {}
+        alive = set()
+        suppressed = set()
+        for row in rows:
+            before = row[CODE_BEFORE_COL]
+            after = row[CODE_AFTER_COL]
+            if row[TYPE_AFTER_COL] == COMMUNE:
+                alive.add(after)
+                names[after] = row[NAME_AFTER_COL]
+            if row[TYPE_BEFORE_COL] != COMMUNE:
+                continue
+            if row[MOD_COL] == SUPPRESSION_MOD:
+                suppressed.add(before)
+            elif (
+                row[MOD_COL] in SUCCESSION_MODS
+                and row[TYPE_AFTER_COL] == COMMUNE
+                and after != before
+            ):
+                moves[before] = after
+
+        # The file only lists changes: a commune that an event leaves a
+        # commune is still alive, unless it moved on the same date (e.g. a
+        # department change followed by a merge). One that no row leaves a
+        # commune is not gone for that, only if moved or suppressed.
+        survivors = alive - set(moves)
+        suppressed -= survivors
+        for code in survivors | suppressed:
+            successors.pop(code, None)
+        successors.update(moves)
+        dead -= survivors | set(moves)
+        dead |= suppressed
+
+    return successors, dead, names
+
+
+def resolve(code, successors):
+    """Follow successions up to the commune that exists today, or None"""
+    seen = set()
+    while code in successors:
+        if code in seen:
+            return None
+        seen.add(code)
+        code = successors[code]
+    return code
+
+
+def merge_communes(filename, dry_run, stdout):
+    successors, dead, names = build_successions(filename)
 
     created = 0
     renamed = 0
@@ -113,32 +166,27 @@ def merge_communes(filename, dry_run, stdout):
     deleted = 0
     warned = 0
 
-    # Pass 1: ensure new Commune records exist with the correct name
-    # create or rename, depending on the existing data
-    seen_new_insee = set()
-    for old_insee, (new_insee, new_postal, new_name) in mappings.items():
-        if new_insee in seen_new_insee:
+    # Local communes whose code no longer exists, grouped by today's code
+    mappings = defaultdict(list)  # new_insee -> [old Commune]
+    for old_commune in geomatics_models.Commune.objects.filter(
+        insee__in=successors.keys() | dead
+    ).order_by("insee", "postal"):
+        old_insee = old_commune.insee
+        new_insee = resolve(old_insee, successors) if old_insee not in dead else None
+        if new_insee is None:
+            stdout.write(
+                f"WARNING: commune {old_insee}/{old_commune.postal} "
+                f"({old_commune.name}) no longer exists and has no successor, skipping"
+            )
+            warned += 1
             continue
-        seen_new_insee.add(new_insee)
+        mappings[new_insee].append(old_commune)
 
-        if not new_postal:
-            old_commune = geomatics_models.Commune.objects.filter(
-                insee=old_insee
-            ).first()
-            if old_commune:
-                new_postal = old_commune.postal
-                stdout.write(
-                    f"No postal for {new_insee}, falling back to old commune "
-                    f"{old_insee} postal {new_postal}"
-                )
-            else:
-                stdout.write(
-                    f"WARNING: no postal code for new commune {new_insee} ({new_name}) "
-                    f"and old commune {old_insee} not found, skipping"
-                )
-                warned += 1
-                continue
+    for new_insee, old_communes in sorted(mappings.items()):
+        new_name = names[new_insee]
 
+        # Pass 1: ensure the new commune exists, with the correct name, for
+        # every postal code of the communes it absorbed
         dept_code = dept_code_from_insee(new_insee)
         try:
             dept = geomatics_models.Department.objects.get(code=dept_code)
@@ -149,74 +197,68 @@ def merge_communes(filename, dry_run, stdout):
             warned += 1
             continue
 
-        existing = geomatics_models.Commune.objects.filter(
-            insee=new_insee, postal=new_postal
-        ).first()
-        if existing:
-            if existing.name != new_name:
+        new_communes = {
+            commune.postal: commune
+            for commune in geomatics_models.Commune.objects.filter(insee=new_insee)
+        }
+        for commune in new_communes.values():
+            if commune.name != new_name:
                 stdout.write(
                     f"{'[DRY RUN] Would rename' if dry_run else 'Renaming'} "
-                    f"Commune {new_insee}/{new_postal}: {existing.name} -> {new_name}"
+                    f"Commune {new_insee}/{commune.postal}: {commune.name} -> {new_name}"
                 )
                 if not dry_run:
-                    existing.name = new_name
-                    existing.save(update_fields=["name"])
+                    commune.name = new_name
+                    commune.save(update_fields=["name"])
                 renamed += 1
-        else:
+
+        for old_commune in old_communes:
+            postal = old_commune.postal
+            if postal in new_communes:
+                continue
             stdout.write(
                 f"{'[DRY RUN] Would create' if dry_run else 'Creating'} "
-                f"Commune {new_insee}/{new_postal} ({new_name})"
+                f"Commune {new_insee}/{postal} ({new_name})"
+            )
+            new_commune = geomatics_models.Commune(
+                insee=new_insee,
+                postal=postal,
+                name=new_name,
+                department=dept,
+                latitude=old_commune.latitude,
+                longitude=old_commune.longitude,
             )
             if not dry_run:
-                geomatics_models.Commune.objects.create(
-                    insee=new_insee,
-                    postal=new_postal,
-                    name=new_name,
-                    department=dept,
-                )
+                new_commune.save()
+            new_communes[postal] = new_commune
             created += 1
 
-    # Pass 2: update project commune references from old INSEE to new
-    for old_insee, (new_insee, _, _) in mappings.items():
-        projects = project_models.Project.objects.filter(commune__insee=old_insee)
-        if not projects.exists():
-            continue
+        for old_commune in old_communes:
+            new_commune = new_communes[old_commune.postal]
 
-        new_commune = geomatics_models.Commune.objects.filter(insee=new_insee).first()
-        if not new_commune:
-            stdout.write(
-                f"WARNING: new commune {new_insee} not found, cannot update projects on {old_insee}"
-            )
-            warned += 1
-            continue
-
-        to_update = projects.exclude(commune=new_commune)
-        count = to_update.count()
-        if count:
-            old_commune = to_update.first().commune
-            stdout.write(
-                f"{'[DRY RUN] Would update' if dry_run else 'Updating'} "
-                f"{count} project(s): {old_insee}/{old_commune.postal} ({old_commune.name}) -> "
-                f"{new_insee}/{new_commune.postal} ({new_commune.name})"
-            )
-            if not dry_run:
-                to_update.update(commune=new_commune)
-            updated += count
-
-    # Pass 3: delete old communes (no longer referenced by any project)
-    for old_insee, (new_insee, _, _) in mappings.items():
-        # Prevent from deleting Communes that were merged with themselves
-        if old_insee == new_insee:
-            continue
-        for old_commune in geomatics_models.Commune.objects.filter(insee=old_insee):
-            if not project_models.Project.objects.filter(commune=old_commune).exists():
+            # Pass 2: move projects from the old commune to the new one with
+            # the same postal code
+            projects = project_models.Project.objects.filter(commune=old_commune)
+            count = projects.count()
+            if count:
                 stdout.write(
-                    f"{'[DRY RUN] Would delete' if dry_run else 'Deleting'} "
-                    f"orphan Commune {old_insee}/{old_commune.postal} ({old_commune.name})"
+                    f"{'[DRY RUN] Would update' if dry_run else 'Updating'} "
+                    f"{count} project(s): {old_commune.insee}/{old_commune.postal} "
+                    f"({old_commune.name}) -> {new_insee}/{new_commune.postal} "
+                    f"({new_name})"
                 )
                 if not dry_run:
-                    old_commune.delete()
-                deleted += 1
+                    projects.update(commune=new_commune)
+                updated += count
+
+            # Pass 3: delete the old commune, now that no project uses it
+            stdout.write(
+                f"{'[DRY RUN] Would delete' if dry_run else 'Deleting'} "
+                f"Commune {old_commune.insee}/{old_commune.postal} ({old_commune.name})"
+            )
+            if not dry_run:
+                old_commune.delete()
+            deleted += 1
 
     return created, renamed, updated, deleted, warned
 
