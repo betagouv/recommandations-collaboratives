@@ -20,12 +20,18 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from notifications import models as notifications_models
 from rest_framework import mixins, permissions, status, viewsets
-from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.generics import (
+    CreateAPIView,
+    ListCreateAPIView,
+    RetrieveAPIView,
+)
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from recoco import verbs
+from recoco.apps.api_keys.authentication import WITH_SERVICE_API_KEY
+from recoco.apps.api_keys.permissions import IsServiceAPIKey
 from recoco.apps.conversations.permissions import BaseConversationPermission
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.rest_api.filters import (
@@ -55,8 +61,10 @@ from ..filters import (
 from ..serializers import (
     DocumentSerializer,
     NewDocumentSerializer,
+    NewProjectSerializer,
     ProjectForListSerializer,
     ProjectLocationSerializer,
+    ProjectMembershipSerializer,
     ProjectSiteSerializer,
     TopicSerializer,
     UserProjectSerializer,
@@ -67,6 +75,23 @@ from ..serializers import (
 ########################################################################
 # Project API
 ########################################################################
+
+
+class CanListProjects(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_perm(request.user, "sites.list_projects", request.site)
+
+
+class CanCreateProjects(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_perm(request.user, "sites.create_projects", request.site)
+
+
+class CanManageProjectMembersAndAdvisors(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_perm(
+            request.user, "sites.manage_project_members_advisors", request.site
+        )
 
 
 class ProjectDetail(
@@ -148,11 +173,100 @@ class ProjectDetail(
         return Response(write_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class ProjectList(ListAPIView):
-    """List all user projects"""
+class ProjectMembershipOrAdvisorCreate(CreateAPIView):
+    """Attach a collaborator or an advisor to a project
 
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = ProjectForListSerializer
+     The person is given by email, in the `email` field, and must already have
+     an account on the current site. The `role` field says how it is attached
+     to the project:
+
+     - `COLLABORATOR`: a participant, member of the project team;
+     - `SWITCHTENDER`: an advisor, who follows the project for the site.
+
+     The attachment is immediate: unlike an invitation, no email is sent and
+     there is nothing to accept. It answers a `201` when the person gets the
+     role, and a `200` when they already held it on this project, which is then
+     a no-op.
+
+    An unknown email, or the one of an account of
+     another site, of a disabled account or of a bot, is rejected with a `400`.
+     The project history records that the person joined, the first time they
+     get the role.
+
+     The project has to be one of the current site, and the caller needs the
+     `sites.manage_project_members_advisors` permission on that site, and must
+     authenticate with a service API key: only bots may attach people this way.
+     No site group holds the permission, it is granted per site to bots.
+    """
+
+    authentication_classes = WITH_SERVICE_API_KEY
+    permission_classes = [IsServiceAPIKey, CanManageProjectMembersAndAdvisors]
+    serializer_class = ProjectMembershipSerializer
+
+    def create(self, request, *args, **kwargs):
+        # a project of another site answers a 404 before the data is checked
+        self.project = get_object_or_404(
+            models.Project.on_site, pk=self.kwargs["project_id"]
+        )
+        response = super().create(request, *args, **kwargs)
+        if not self.created:
+            # the person already held the role, nothing was created
+            response.status_code = status.HTTP_200_OK
+        return response
+
+    def perform_create(self, serializer):
+        serializer.save(project=self.project)
+        self.created = serializer.created
+
+
+class ProjectListCreate(ListCreateAPIView):
+    """List the projects of the user, or create a project on the current site
+
+    `GET` lists the projects visible to the authenticated user. A bot needs
+    the `sites.list_projects` permission on the current site, and then sees
+    the projects of the site as a person holding it would.
+
+    `POST` creates a project on the current site.
+
+    The project is recorded as submitted by its owner, and skips moderation:
+    it is created already validated, and no one is notified of its
+    submission.
+
+    The required fields are those of the onboarding form: `name`,
+    `description`, `insee`, `postcode` and `owner_email`. Three of them differ
+    from the other project endpoints:
+
+    - `insee` and `postcode`: the commune is given by its INSEE code and its
+      postcode rather than as a primary key, since an INSEE code can cover
+      several postcodes. A pair that matches no commune is rejected with a
+      `400`.
+    - `owner_email`: the owner is given as an email address, which must be the
+      one of an existing account of the current site; the user is then assigned
+      to the project as its owner.
+
+    They are write-only: the created project is returned with its full
+    `commune` representation, and without the owner email.
+
+    The `location` address is optional, as are `latitude` and `longitude`,
+    which have to be given together.
+
+    The `status` of the project on the current site can be given, and defaults
+    to `TO_PROCESS`, which is the status of a project that has been validated
+    but not yet processed.
+
+    No account is ever created: an unknown email, or the one of an account of
+    another site, of a disabled account or of a bot, is rejected with a `400`.
+
+    The project history records who validated the project and that its owner
+    joined it.
+
+    The caller needs the `sites.create_projects` permission on the current
+    site, and must authenticate with a service API key: only bots may create
+    projects this way, not even site admins or superusers. No site group holds
+    the permission, it is granted per site to bots.
+    """
+
+    authentication_classes = WITH_SERVICE_API_KEY
     pagination_class = StandardResultsSetPagination
     filter_backends = [
         TagsFilterbackend,
@@ -165,6 +279,24 @@ class ProjectList(ListAPIView):
         # todo filter should not be necessary after cleaning recoco_sync 2122
         DefaultNoDeletedFilter,
     ]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            perm_class = IsServiceAPIKey & CanCreateProjects
+        else:
+            common_perm = permissions.IsAuthenticated
+            # people see the projects they are given access to
+            bot_perm = CanListProjects
+            # bots need the permission to list the projects of the site
+            human_perm = ~IsServiceAPIKey
+
+            perm_class = common_perm & (human_perm | bot_perm)
+        return [perm_class()]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return NewProjectSerializer
+        return ProjectForListSerializer
 
     def get_queryset(self):
         return (
