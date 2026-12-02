@@ -147,6 +147,27 @@ def test_assign_owner_collaborator_while_already_another_nonowner(
 
 
 @pytest.mark.django_db
+def test_assign_role_rejects_observer(current_site, project):
+    user = baker.make(auth.User)
+
+    with pytest.raises(ValueError):
+        utils.assign_role(user, project, "OBSERVER", current_site)
+
+    assert not models.ProjectSwitchtender.objects.filter(project=project).exists()
+
+
+@pytest.mark.django_db
+def test_remove_role_rejects_observer(current_site, project):
+    advisor = baker.make(auth.User)
+    assign_advisor(advisor, project, current_site)
+
+    with pytest.raises(ValueError):
+        utils.remove_role(advisor, project, "OBSERVER", current_site)
+
+    assert utils.get_roles(advisor, project, current_site) == ["SWITCHTENDER"]
+
+
+@pytest.mark.django_db
 def test_get_advising_context_for_project():
     user = baker.make(auth.User)
     project = baker.make(models.Project)

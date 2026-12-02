@@ -365,7 +365,6 @@ def test_observer_role_is_rejected(
         data={"email": "john@example.com", "role": "OBSERVER"},
     )
 
-    # the observer role is bound to disappear
     assert response.status_code == 400
     assert "role" in response.data
     assert not models.ProjectSwitchtender.objects.filter(project=project).exists()
@@ -563,7 +562,6 @@ def test_bot_lists_the_members(current_site, manager_client, project, make_membe
     owner = make_member(project, email="owner@example.com", is_owner=True)
     collaborator = make_member(project, email="jane@example.com")
     advisor = make_member(project, "SWITCHTENDER", email="john@example.com")
-    observer = make_member(project, "OBSERVER", email="jim@example.com")
 
     # someone holding two roles is listed once
     utils.assign_role(collaborator, project, "SWITCHTENDER", current_site)
@@ -585,7 +583,6 @@ def test_bot_lists_the_members(current_site, manager_client, project, make_membe
     assert [(m["email"], m["roles"], m["is_owner"]) for m in response.data] == [
         (owner.email, ["COLLABORATOR"], True),
         (collaborator.email, ["COLLABORATOR", "SWITCHTENDER"], False),
-        (observer.email, ["OBSERVER"], False),
         (advisor.email, ["SWITCHTENDER"], False),
     ]
 
@@ -609,28 +606,6 @@ def test_bot_removes_the_collaborator_role(
     assert utils.get_roles(collaborator, project, current_site) == ["SWITCHTENDER"]
     # a permission shared by both roles is kept
     assert collaborator.has_perm("projects.manage_collaborators", project)
-
-
-@pytest.mark.django_db
-def test_bot_removes_the_observer_role(
-    manager_client, current_site, project, make_member
-):
-    collaborator = make_member(project)
-    utils.assign_role(collaborator, project, "OBSERVER", current_site)
-
-    url = reverse(
-        "projects-members-advisors-role-detail",
-        args=[project.id, collaborator.username, "OBSERVER"],
-    )
-    response = manager_client.delete(url)
-
-    assert response.status_code == 204
-
-    assert utils.get_roles(collaborator, project, current_site) == ["COLLABORATOR"]
-    # a permission shared by both roles is kept
-    assert collaborator.has_perm("projects.view_project", project)
-    # a permission of the removed role only is not
-    assert not collaborator.has_perm("projects.use_private_notes", project)
 
 
 @pytest.mark.django_db

@@ -36,7 +36,6 @@ from recoco import verbs
 from recoco.apps.api_keys.authentication import WITH_SERVICE_API_KEY
 from recoco.apps.api_keys.permissions import IsServiceAPIKey
 from recoco.apps.conversations.permissions import BaseConversationPermission
-from recoco.apps.invites.models import Invite
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.rest_api.filters import (
     TagsFilterbackend,
@@ -463,9 +462,8 @@ class ProjectMembershipOrAdvisorList(ProjectMembersAndAdvisorsMixin, CreateAPIVi
     `email`, the `roles` they hold on the project, and an `is_owner` flag,
     true only for the owner of the project.
     The owner comes first, the others being ordered by username. Someone can
-    be both participant and advisor, or participant and observer, but not both
-    advisor and observer. Only the advisors and observers of the current site
-    are listed.
+    be both participant and advisor. Only the advisors of the current site are
+    listed.
 
     `POST` attaches someone to the project. The person is given by email, in
     the `email` field, and must already have an account on the current site.
@@ -525,9 +523,7 @@ class ProjectMembershipOrAdvisorList(ProjectMembersAndAdvisorsMixin, CreateAPIVi
                 switchtending.switchtender,
                 {"user": switchtending.switchtender, "roles": [], "is_owner": False},
             )
-            member["roles"].append(
-                "OBSERVER" if switchtending.is_observer else "SWITCHTENDER"
-            )
+            member["roles"].append("SWITCHTENDER")
 
         members = sorted(
             members.values(), key=lambda m: (not m["is_owner"], m["user"].username)
@@ -606,7 +602,7 @@ class ProjectMembershipRoleDetail(ProjectMembersAndAdvisorsDetailMixin, APIView)
             OpenApiParameter(
                 "role",
                 location=OpenApiParameter.PATH,
-                enum=[role for role, _ in Invite.INVITE_ROLES],
+                enum=["COLLABORATOR", "SWITCHTENDER"],
             )
         ],
         responses={204: None},
