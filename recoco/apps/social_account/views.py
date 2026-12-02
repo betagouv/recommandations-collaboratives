@@ -11,8 +11,8 @@ from django.urls import reverse
 from .adapters import CustomOpenIDConnectOAuth2Adapter
 
 # Session keys used by the silent login flow (prompt=none)
-SILENT_LOGIN_SESSION_KEY = "proconnect_silent"
-SILENT_LOGIN_TRIED_SESSION_KEY = "proconnect_silent_tried"
+SILENT_LOGIN_IS_ONGOING_PROCESS_SESSION_KEY = "proconnect_silent"
+SILENT_LOGIN_WAS_TRIED_SESSION_KEY = "proconnect_silent_tried"
 
 # errors returned by an OIDC provider when prompt=none cannot be honoured
 # https://openid.net/specs/openid-connect-core-1_0.html#AuthError
@@ -32,7 +32,7 @@ def login(request, provider_id):
 
 
 def callback(request, provider_id):
-    silent = request.session.pop(SILENT_LOGIN_SESSION_KEY, False)
+    silent = request.session.pop(SILENT_LOGIN_IS_ONGOING_PROCESS_SESSION_KEY, False)
     if silent and request.GET.get("error") in SILENT_LOGIN_ERRORS:
         return _silent_login_failed(request)
 
@@ -62,8 +62,8 @@ def silent_login(request, provider_id):
     `next` is validated by allauth and kept in its state, see
     `_silent_login_failed`.
     """
-    request.session[SILENT_LOGIN_TRIED_SESSION_KEY] = True
-    request.session[SILENT_LOGIN_SESSION_KEY] = True
+    request.session[SILENT_LOGIN_WAS_TRIED_SESSION_KEY] = True
+    request.session[SILENT_LOGIN_IS_ONGOING_PROCESS_SESSION_KEY] = True
 
     return HttpResponseRedirect(
         _provider_login_url(provider_id, next_url=request.GET.get("next"))

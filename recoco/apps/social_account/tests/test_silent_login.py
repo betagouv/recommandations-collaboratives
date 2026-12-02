@@ -9,8 +9,8 @@ from model_bakery import baker
 from waffle.testutils import override_flag
 
 from recoco.apps.social_account.views import (
-    SILENT_LOGIN_SESSION_KEY,
-    SILENT_LOGIN_TRIED_SESSION_KEY,
+    SILENT_LOGIN_IS_ONGOING_PROCESS_SESSION_KEY,
+    SILENT_LOGIN_WAS_TRIED_SESSION_KEY,
 )
 
 SILENT_URL = reverse(
@@ -52,8 +52,8 @@ def test_silent_login_redirects_to_provider_with_prompt_none(client):
     assert path == PROVIDER_LOGIN_URL
     assert params["auth_params"] == "prompt=none"
     assert params["next"] == "/projects/"
-    assert client.session[SILENT_LOGIN_SESSION_KEY] is True
-    assert client.session[SILENT_LOGIN_TRIED_SESSION_KEY] is True
+    assert client.session[SILENT_LOGIN_IS_ONGOING_PROCESS_SESSION_KEY] is True
+    assert client.session[SILENT_LOGIN_WAS_TRIED_SESSION_KEY] is True
 
 
 ########################################################################
@@ -63,7 +63,7 @@ def test_silent_login_redirects_to_provider_with_prompt_none(client):
 
 @pytest.mark.django_db
 def test_callback_login_required_goes_back_to_login(client):
-    _set_session(client, **{SILENT_LOGIN_SESSION_KEY: True})
+    _set_session(client, **{SILENT_LOGIN_IS_ONGOING_PROCESS_SESSION_KEY: True})
     _stash_state(client, "x", {"process": "login", "next": "/projects/"})
 
     response = client.get(CALLBACK_URL, {"error": "login_required", "state": "x"})
@@ -72,7 +72,7 @@ def test_callback_login_required_goes_back_to_login(client):
     path, params = _split(response.url)
     assert path == reverse("account_login")
     assert params == {"next": "/projects/"}
-    assert SILENT_LOGIN_SESSION_KEY not in client.session
+    assert SILENT_LOGIN_IS_ONGOING_PROCESS_SESSION_KEY not in client.session
     assert client.session[STATES_SESSION_KEY] == {}
 
 
@@ -132,7 +132,7 @@ def test_login_page_no_silent_login_when_embedded(client):
     response = client.get(reverse("account_login"), {"embed": "1"})
 
     assert response.status_code == 200
-    assert SILENT_LOGIN_TRIED_SESSION_KEY not in client.session
+    assert SILENT_LOGIN_WAS_TRIED_SESSION_KEY not in client.session
 
 
 @pytest.mark.django_db
@@ -151,5 +151,5 @@ def test_login_page_no_silent_login_when_authenticated(client):
 def test_other_pages_do_not_trigger_silent_login(client):
     response = client.get(reverse("home"))
 
-    assert SILENT_LOGIN_TRIED_SESSION_KEY not in client.session
+    assert SILENT_LOGIN_WAS_TRIED_SESSION_KEY not in client.session
     assert response.status_code == 200

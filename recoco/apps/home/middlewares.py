@@ -15,7 +15,7 @@ from waffle.templatetags import waffle_tags
 
 from recoco.apps.home.adapters import confirm_email
 from recoco.apps.home.models import SiteConfiguration, UserProfile
-from recoco.apps.social_account.views import SILENT_LOGIN_TRIED_SESSION_KEY
+from recoco.apps.social_account.views import SILENT_LOGIN_WAS_TRIED_SESSION_KEY
 
 
 class CurrentSiteConfigurationMiddleware:
@@ -112,7 +112,7 @@ class ProConnectSilentLoginMiddleware:
             return False
         if getattr(request, "is_embedded", False):
             return False
-        if request.session.get(SILENT_LOGIN_TRIED_SESSION_KEY):
+        if request.session.get(SILENT_LOGIN_WAS_TRIED_SESSION_KEY):
             return False
         try:
             if resolve(request.path_info).url_name != "account_login":
