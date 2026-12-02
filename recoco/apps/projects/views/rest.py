@@ -458,8 +458,8 @@ class ProjectMembershipOrAdvisorList(ProjectMembershipMixin, CreateAPIView):
     """List the collaborators and advisors of a project, or attach one
 
     `GET` lists the people attached to the project, each one once, with an
-    `email`, a `first_name`, a `last_name`, the `roles` they hold on the
-    project, and an `is_owner` flag, true only for the owner of the project.
+    `email`, the `roles` they hold on the project, and an `is_owner` flag,
+    true only for the owner of the project.
     The owner comes first, the others being ordered by username. Someone can
     be both participant and advisor, or participant and observer, but not both
     advisor and observer. Only the advisors and observers of the current site

@@ -575,8 +575,6 @@ def test_bot_lists_the_members(current_site, manager_client, project, make_membe
     assert response.status_code == 200
     assert response.data[0] == {
         "email": owner.email,
-        "first_name": owner.first_name,
-        "last_name": owner.last_name,
         "roles": ["COLLABORATOR"],
         "is_owner": True,
     }

@@ -373,8 +373,6 @@ class ProjectMemberSerializer(serializers.Serializer):
     """Someone attached to a project, with the invite roles they hold on it"""
 
     email = serializers.EmailField(source="user.email")
-    first_name = serializers.CharField(source="user.first_name")
-    last_name = serializers.CharField(source="user.last_name")
     roles = serializers.ListField(
         child=serializers.ChoiceField(choices=Invite.INVITE_ROLES)
     )
