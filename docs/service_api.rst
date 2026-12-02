@@ -36,8 +36,6 @@ Overview
    * - ``home.utils.find_verified_human_for_site``
      - find the person behind an email, refusing bots, disabled accounts and
        accounts of other sites, without creating anything
-   * - ``home.utils.get_or_create_user_for_site``
-     - same, creating the account if there is none
    * - ``home.utils.UnavailableAccountException``
      - know that an account exists but cannot be used here
    * - ``home.validators.validate_email_for_site``
@@ -186,9 +184,9 @@ For a function view:
 
         @transaction.atomic
         def create(self, validated_data):
-            user = get_or_create_user_for_site(
-                validated_data["email"], self.current_site
-            )
+            user = find_verified_human_for_site(
+                    validated_data["email"], self.current_site
+                )
             assign_collaborator(user, validated_data["project"])
             return validated_data
 
@@ -219,22 +217,17 @@ Use the two helpers instead of querying ``User`` by email.
 
 .. list-table::
    :header-rows: 1
-   :widths: 50 25 25
+   :widths: 66 33
 
    * - The email matches
      - ``find_verified_...``
-     - ``get_or_create_...``
    * - nobody
      - ``None``
-     - new account
    * - an account of the site
-     - the account
      - the account
    * - an account of another site
      - exception
-     - exception
    * - a bot or a disabled account
-     - exception
      - exception
 
 The exception is ``UnavailableAccountException``. It is raised as soon as one of
@@ -253,10 +246,6 @@ address of someone else to their account.
 
 A new account has a lowercased email, no usable password, and access to the
 site. Nobody is notified by the helpers.
-
-``get_or_create_user_for_site`` creates the account and gives it the site in one
-transaction. Two calls for the same new email at the same time still collide on
-the unique username: the second one raises ``IntegrityError``.
 
 
 Responses

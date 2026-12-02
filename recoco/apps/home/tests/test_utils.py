@@ -7,7 +7,6 @@ from model_bakery import baker
 from recoco.apps.home.utils import (
     UnavailableAccountException,
     find_verified_human_for_site,
-    get_or_create_user_for_site,
 )
 
 ########################################################################
@@ -107,36 +106,3 @@ def test_find_verified_human_for_site_refuses_disabled_account(
 
     with pytest.raises(UnavailableAccountException):
         find_verified_human_for_site(staff_user.username, current_site)
-
-
-########################################################################
-# get or create user for site
-########################################################################
-
-
-@pytest.mark.django_db
-def test_get_or_create_user_for_site_reuses_user_of_the_site(current_site, staff_user):
-    user = get_or_create_user_for_site(staff_user.username, current_site)
-
-    assert user == staff_user
-
-
-@pytest.mark.django_db
-def test_get_or_create_user_for_site_creates_user_on_the_site(current_site):
-    user = get_or_create_user_for_site("JANE@example.com", current_site)
-
-    assert user.username == "jane@example.com"
-    assert user.email == "jane@example.com"
-    assert user.has_usable_password() is False
-    assert list(user.profile.sites.all()) == [current_site]
-
-
-@pytest.mark.django_db
-def test_get_or_create_user_for_site_does_not_pull_user_of_another_site(current_site):
-    user = baker.make(auth_models.User, username="jane@example.com")
-    user.profile.sites.add(baker.make(Site))
-
-    with pytest.raises(UnavailableAccountException):
-        get_or_create_user_for_site("jane@example.com", current_site)
-
-    assert current_site not in user.profile.sites.all()
