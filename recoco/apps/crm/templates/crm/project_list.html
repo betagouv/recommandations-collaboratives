@@ -43,6 +43,7 @@
                     </div>
 
                     <!-- TODO Sort selector -->
+                    {% include "fragments/filter_generic.html" with label="Trier par" queryparam="ordering" current_value=default_sort a11y_label="Sélectionnez un mode de tri pour les dossier" values=sort_options js_activate=True x_model="backendSearch.ordering" on_change="saveSelectedOrder($event.target.value)" %}
 
                     <!-- More filter button -->
                     {% include "fragments/more_filter_btn.html" %}
@@ -54,7 +55,6 @@
 
                     <!-- Department filter -->
                     {% include "projects/project/fragments/departments_selector/departments_selector.html" with label="Projets de mon territoire" label_filter="Localisation :" filter_by_regions=True zone_objects="regions" select_all=True %}
-
 
                     <!-- Status filter -->
                     <div class="d-flex align-items-center w-100" x-data="{ selected: [] }">

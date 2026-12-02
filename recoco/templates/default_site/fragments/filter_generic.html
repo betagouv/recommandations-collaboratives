@@ -22,7 +22,9 @@
         {{ label }} :
     </label>
     <select class="fr-select fr-mt-0" aria-describedby="{{ queryparam }}-filter-messages" id="{{ queryparam }}-filter" name="{{ queryparam }}" {% if js_activate %}x-model="{{ x_model }}" @change="{{ on_change }}" {% else %}onchange="this.form.submit()"{% endif %}>
-        <option value="">{{ default_option }}</option>
+        {% if default_option %}
+            <option value="">{{ default_option }}</option>
+        {% endif %}
         {% for value, label in values %}
             <option value="{{ value }}" {% if current_value == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
