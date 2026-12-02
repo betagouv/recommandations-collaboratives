@@ -218,6 +218,7 @@ unassign_observer = unassign_advisor
 
 def delete_project(project):
     """Mark a project as deleted, without removing anything from the DB"""
+    # TODO: manage the multi-site project.
     project.deleted = project.updated_on = timezone.now()
     project.save()
 

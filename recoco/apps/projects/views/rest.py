@@ -446,9 +446,7 @@ class ProjectDelete(APIView):
     date is kept.
 
     The caller needs the `sites.delete_projects` permission on the current
-    site, and must authenticate with a service API key: only bots may delete
-    projects this way, not even staff, site admins or superusers, who delete
-    them from the site administration.
+    site, and must authenticate with a service API key.
     """
 
     authentication_classes = WITH_SERVICE_API_KEY
