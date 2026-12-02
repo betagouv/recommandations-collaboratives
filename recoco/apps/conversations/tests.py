@@ -1,7 +1,9 @@
 import json
+from unittest.mock import Mock, patch
 from urllib.parse import urlparse
 
 import pytest
+from actstream import action
 from actstream.models import action_object_stream
 from django.contrib.auth import models as auth_models
 from django.contrib.sites.shortcuts import get_current_site
@@ -187,6 +189,26 @@ def test_who_can_see_participants(
     with login(client, user=user):
         response = client.get(url)
         assert response.status_code == res_code
+
+
+@pytest.mark.parametrize("project_id", ["999999", "not-an-id"])
+@pytest.mark.parametrize(
+    "url_name,method",
+    [
+        ("projects-conversations-messages-list", "get"),
+        ("projects-conversations-activities-list", "get"),
+        ("projects-conversations-participants-list", "get"),
+        ("projects-documents-list", "post"),
+    ],
+)
+@pytest.mark.django_db
+def test_conversations_answer_404_on_unknown_project(
+    url_name, method, project_id, random_user, client
+):
+    url = reverse(url_name, args=[project_id])
+    with login(client, user=random_user):
+        response = getattr(client, method)(url)
+        assert response.status_code == 404
 
 
 #####--- actions ---#####
@@ -717,3 +739,82 @@ def test_notification_annotation_updated_on_message_edit(
     # Assert the action stream annotation was updated to reflect the new document count
     notification.refresh_from_db()
     assert notification.data["annotations"]["documents"]["count"] == 1
+
+
+@pytest.mark.django_db
+def test_activities_include_verbs_from_plugin_hook(
+    project_ready, project_editor, client
+):
+    plugin_verb = "plugin verb"
+    other_verb = "other verb"
+    for verb in (plugin_verb, other_verb):
+        action.send(project_editor, verb=verb, target=project_ready, public=True)
+
+    url = reverse("projects-conversations-activities-list", args=[project_ready.pk])
+    plugin_manager = Mock()
+    plugin_manager.hook.conversation_activity_verbs.return_value = [[plugin_verb]]
+
+    with (
+        patch(
+            "recoco.apps.conversations.rest.get_site_plugin_manager",
+            return_value=plugin_manager,
+        ),
+        login(client, user=project_editor),
+    ):
+        response = client.get(url)
+
+    assert response.status_code == 200
+    assert [a["verb"] for a in response.json()] == [plugin_verb]
+
+
+@pytest.mark.django_db
+def test_activities_exclude_verbs_from_disabled_plugin(
+    project_ready, project_editor, client
+):
+    plugin_verb = "plugin verb"
+    action.send(project_editor, verb=plugin_verb, target=project_ready, public=True)
+
+    url = reverse("projects-conversations-activities-list", args=[project_ready.pk])
+    plugin_manager = Mock()
+    plugin_manager.hook.conversation_activity_verbs.return_value = []
+
+    with (
+        patch(
+            "recoco.apps.conversations.rest.get_site_plugin_manager",
+            return_value=plugin_manager,
+        ),
+        login(client, user=project_editor),
+    ):
+        response = client.get(url)
+
+    assert response.status_code == 200
+    assert plugin_verb not in [a["verb"] for a in response.json()]
+
+
+@pytest.mark.django_db
+def test_activities_plugin_verbs_do_not_leak_to_next_request(
+    project_ready, project_editor, client
+):
+    plugin_verb = "plugin verb"
+    action.send(project_editor, verb=plugin_verb, target=project_ready, public=True)
+
+    url = reverse("projects-conversations-activities-list", args=[project_ready.pk])
+    enabled_plugin_manager = Mock()
+    enabled_plugin_manager.hook.conversation_activity_verbs.return_value = [
+        [plugin_verb]
+    ]
+    disabled_plugin_manager = Mock()
+    disabled_plugin_manager.hook.conversation_activity_verbs.return_value = []
+
+    with (
+        patch(
+            "recoco.apps.conversations.rest.get_site_plugin_manager",
+            side_effect=[enabled_plugin_manager, disabled_plugin_manager],
+        ),
+        login(client, user=project_editor),
+    ):
+        client.get(url)
+        response = client.get(url)
+
+    assert response.status_code == 200
+    assert plugin_verb not in [a["verb"] for a in response.json()]

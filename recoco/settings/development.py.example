@@ -41,8 +41,6 @@ ALLOWED_HOSTS = [
 
 INSTALLED_APPS += [
     "debug_toolbar",
-    "drf_spectacular",
-    "drf_spectacular_sidecar",
     "django_extensions",
     'django_model_info.apps.DjangoModelInfoConfig',
 ]
@@ -155,5 +153,8 @@ CONTENT_SECURITY_POLICY = {
     for key, policies in common.CONTENT_SECURITY_POLICY["DIRECTIVES"].items()
   }
 }
+
+# Sentry (frontend) - public DSN of the "recoco front" project
+SENTRY_FRONTEND_DSN = "https://some-token@sentry.incubateur.net/261"
 
 # eof

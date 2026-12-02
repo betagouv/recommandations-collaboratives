@@ -1,6 +1,5 @@
 import logging
 
-import sentry_sdk
 import sib_api_v3_sdk as brevo_sdk
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -117,7 +116,7 @@ class Brevo:
             # identity configured in the settings
             sender = brevo_sdk.SendSmtpEmailSender(
                 name=sender_name or settings.DEFAULT_SENDER_NAME,
-                email=settings.DEFAULT_SENDER_EMAIL,
+                email=settings.BREVO_SENDER_EMAIL,
             )
 
             send_smtp_email = brevo_sdk.SendSmtpEmail(
@@ -143,7 +142,8 @@ class Brevo:
                 print(
                     f"error sending email to users {','.join(str(recipient.id) for recipient in recipients if hasattr(recipient, 'id'))}"
                 )
-                sentry_sdk.capture_exception(e)
+                # sentry_sdk.capture_exception(e)
+                raise e
 
     def get_emails_from_transactionid(self, transaction_id):
         return self.api_instance.get_transac_emails_list(message_id=transaction_id)

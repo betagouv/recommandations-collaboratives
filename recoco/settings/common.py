@@ -64,6 +64,9 @@ INSTALLED_APPS = [
     "notifications",
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_api_key",
+    "drf_spectacular",
+    "drf_spectacular_sidecar",
     "generic_relations",
     "django_filters",
     "csvexport",
@@ -96,6 +99,7 @@ INSTALLED_APPS = [
     "recoco.apps.demarches_simplifiees",
     "recoco.apps.social_account",
     "recoco.apps.plugins",
+    "recoco.apps.api_keys",
     "crispy_forms",
     "wagtail.contrib.forms",
     "wagtail.contrib.redirects",
@@ -116,7 +120,7 @@ INSTALLED_APPS = [
 
 SITE_ID = SiteID(default=1)
 
-DATABASE_ROUTERS = ["recoco.apps.plugins.routers.TenantPluginRouter"]
+DATABASE_ROUTERS = ["recoco.apps.plugins.routers.PluginRouter"]
 
 SILENCED_SYSTEM_CHECKS = [
     "sites.E101"  # Check to ensure SITE_ID is an int - ours is an object
@@ -129,7 +133,7 @@ MIDDLEWARE = [
     "multisite.middleware.DynamicSiteMiddleware",
     "django.contrib.sites.middleware.CurrentSiteMiddleware",
     "recoco.apps.home.middlewares.CurrentSiteConfigurationMiddleware",
-    "recoco.apps.plugins.middlewares.TenantPluginSchemaMiddleware",
+    "recoco.apps.plugins.middlewares.TenantPluginsMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -167,6 +171,7 @@ TEMPLATES = [
                 "recoco.apps.projects.context_processors.unread_notifications_processor",
                 "recoco.apps.projects.context_processors.matomo_context_processor",
                 "recoco.apps.home.context_processors.embed",
+                "recoco.apps.home.context_processors.sentry_frontend",
             ],
             "loaders": [
                 "dbtemplates.loader.Loader",
@@ -225,7 +230,7 @@ AUTH_PASSWORD_VALIDATORS = [
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     "guardian.backends.ObjectPermissionBackend",
-    "sesame.backends.ModelBackend",
+    "recoco.apps.home.backends.NoBotSesameBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
@@ -257,6 +262,9 @@ CONTENT_SECURITY_POLICY = {
             "https://api-adresse.data.gouv.fr/",
             "https://www.google.com",
             "https://stats.beta.gouv.fr",
+            "https://sentry.incubateur.net",
+            "https://storage.crisp.chat",
+            "wss://client.relay.rescue.crisp.chat",  # Fallback if primary WebSocket servers are down
         ],
         "font-src": [SELF, "https://client.crisp.chat/"],
         "frame-ancestors": [SELF],
@@ -271,6 +279,7 @@ CONTENT_SECURITY_POLICY = {
             "https://secure.gravatar.com",
             "https://data.geopf.fr",
             "https://*.tile.openstreetmap.fr",
+            "https://storage.crisp.chat",  # help to display img shared in chat
         ],
         "script-src": [
             SELF,
@@ -279,12 +288,12 @@ CONTENT_SECURITY_POLICY = {
             "https://www.google.com",
             "https://www.gstatic.com/",
             UNSAFE_EVAL,
-            UNSAFE_INLINE,  # fixme crisp uses this
+            UNSAFE_INLINE,  # fixme
         ],  # fixme with @alpine/csp and manual checks
         "style-src": [
             SELF,
             "https://client.crisp.chat",
-            UNSAFE_INLINE,
+            UNSAFE_INLINE,  # crisp uses this
         ],  # fixme with @alpine/csp and manual checks
         "worker-src": [SELF, "blob:", "https://*.crisp.chat"],
     },
@@ -337,6 +346,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Technical sender address, shared by every site (must be a verified sender on
 # Brevo). The displayed name comes from SiteConfiguration.sender_name.
 DEFAULT_SENDER_EMAIL = "ne-pas-repondre@recoconseil.fr"
+BREVO_SENDER_EMAIL = "noreply@recoconseil.fr"
 # Displayed name used when the site has no SiteConfiguration, or no sender_name
 DEFAULT_SENDER_NAME = "Recoco"
 DEFAULT_FROM_EMAIL = f"{DEFAULT_SENDER_NAME} <{DEFAULT_SENDER_EMAIL}>"
@@ -398,6 +408,7 @@ LOGIN_REDIRECT_URL = "login-redirect"
 ACCOUNT_LOGIN_BY_CODE_ENABLED = True
 ACCOUNT_LOGIN_BY_CODE_TIMEOUT = 60 * 60  # 1 hour in seconds
 ACCOUNT_LOGIN_TIMEOUT = 60 * 60
+ACCOUNT_MAX_EMAIL_ADDRESSES = 1
 
 # Common signup form shared by account and socialaccount
 ACCOUNT_SIGNUP_FORM_CLASS = "recoco.forms.BaseSignupForm"
@@ -463,9 +474,9 @@ ACTSTREAM_SETTINGS = {"MANAGER": "actstream.managers.ActionManager"}
 PHONENUMBER_DEFAULT_REGION = "FR"
 
 # Hijack
-HIJACK_PERMISSION_CHECK = "hijack.permissions.superusers_and_staff"
+HIJACK_PERMISSION_CHECK = "recoco.apps.home.hijack.superusers_and_staff_but_not_bots"
 
-THROTTLE_RATES = {"anon": "100/day", "user": "10000/day"}
+THROTTLE_RATES = {"anon": "100/day", "user_but_exception": "10000/day"}
 # Rest Framework
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -486,9 +497,18 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "recoco.apps.home.throttling.UserButExceptionThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": THROTTLE_RATES,
+}
+
+# https://drf-spectacular.readthedocs.io/en/latest/settings.html
+SPECTACULAR_SETTINGS = {
+    # a service API key is enough to read the schema, on top of the usual
+    # authentication classes (cf recoco.apps.api_keys)
+    "SERVE_AUTHENTICATION": REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"]
+    + ["recoco.apps.api_keys.authentication.ServiceAPIKeyAuthentication"],
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
 }
 
 # https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html
@@ -664,4 +684,16 @@ ACRA_API_TOKEN = os.environ.get("ACRA_API_TOKEN", "")
 MATOMO_URL = os.environ.get("MATOMO_URL", "")
 MATOMO_SITE_ID = os.environ.get("MATOMO_SITE_ID", "")
 
+# Leaflet
+LEAFLET_CONFIG = {
+    "TILES": [
+        (
+            "OSM France",
+            "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
+            {
+                "attribution": '&copy; OpenStreetMap France | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            },
+        )
+    ],
+}
 # eof

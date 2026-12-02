@@ -15,6 +15,7 @@ import pytest
 from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
 from django.conf import settings
+from django.contrib import auth
 from django.contrib.auth import models as auth_models
 from django.contrib.sites.models import Site
 from django.contrib.sites.shortcuts import get_current_site
@@ -28,6 +29,7 @@ from pytest_django.asserts import (
     assertNotContains,
     assertRedirects,
 )
+from rest_framework.exceptions import NotFound
 
 from recoco.apps.home import models as home_models
 from recoco.apps.home.config import SIGNUP_USER_ID_SESSION_KEY
@@ -459,7 +461,7 @@ def test_legals_page_uses_site_configuration_values(client, current_site):
     assertContains(response, "Communauté de communes du Test")
     assertContains(response, "1 rue de la Mairie, 75000 Paris")
     assertContains(response, "Jane Doe, directrice générale")
-    assertContains(response, "+33123456789")
+    assertContains(response, "01 23 45 67 89")
 
 
 @pytest.mark.django_db
@@ -469,7 +471,10 @@ def test_privacy_page_uses_default_values_without_site_configuration(client):
 
     assert response.status_code == 200
     assertContains(response, "est un service numérique porté par CEREMA")
-    assertContains(response, "Lutter contre l’artificialisation des sols")
+    assertContains(
+        response,
+        "principalement, le suivi et l’accompagnement des demandeurs dans leurs projets",
+    )
 
 
 @pytest.mark.django_db
@@ -496,7 +501,10 @@ def test_privacy_page_uses_site_configuration_values(client, current_site):
     assertContains(response, "Suivre les demandes déposées par les collectivités")
     assertContains(response, 'href="mailto:contact@example.org"')
     assertContains(response, 'href="mailto:dpo@example.org"')
-    assertNotContains(response, "Lutter contre l’artificialisation des sols")
+    assertNotContains(
+        response,
+        "principalement, le suivi et l’accompagnement des demandeurs dans leurs projets",
+    )
 
 
 ################################################################
@@ -742,6 +750,33 @@ def test_403_sesame_other_user(client, current_site, project_ready):
 
 
 @pytest.mark.django_db
+def test_404_on_api_is_drf_response_for_logged_in_user(client, current_site):
+    with login(client):
+        response = client.get("/api/challenges/")
+
+    assert response.status_code == 404
+    assert response.data == {"detail": NotFound.default_detail}
+
+
+@pytest.mark.django_db
+def test_404_on_api_without_trailing_slash_redirects(client, current_site):
+    with login(client):
+        response = client.get("/api/challenges/definitions/survey")
+
+    assert response.status_code == 301
+    assert response.url == "/api/challenges/definitions/survey/"
+
+
+@pytest.mark.django_db
+def test_404_outside_api_renders_404_page(client, current_site):
+    with login(client):
+        response = client.get("/does-not-exist/")
+
+    assert response.status_code == 404
+    assert "404.html" in [t.name for t in response.templates]
+
+
+@pytest.mark.django_db
 def test_admin_cannot_have_code(client, mocker, current_site):
     mocker.patch(settings.ACCOUNT_ADAPTER + ".send_mail")
     admin = baker.make(auth_models.User, email="admin@email.fr")
@@ -795,6 +830,38 @@ def test_login_with_code_validates_email(client, mocker):
     assert EmailAddress.objects.filter(
         email=user_not_validated.email, verified=True
     ).exists()
+
+
+@pytest.mark.django_db
+def test_login_with_code_invalidates_password_set_before_email_was_verified(
+    client, mocker
+):
+    """Account pre-hijacking: someone signs up with another person's address and
+    a password, without verifying it. When the real owner later logs in by code,
+    the squatter's password must stop working."""
+    mocker.patch(settings.ACCOUNT_ADAPTER + ".send_mail")
+    email = "squatted@email.fr"
+    password = "SquatterPassword12%"  # noqa: S105
+
+    # squatter signup
+    squatted = baker.make(auth_models.User, email=email, username=email)
+    squatted.set_password(password)
+    squatted.save()
+    EmailAddress.objects.create(
+        user=squatted, email=email, primary=True, verified=False
+    )
+
+    # owner login by code
+    response = client.post(reverse("account_request_login_code"), {"email": email})
+    adapter = import_string(settings.ACCOUNT_ADAPTER)
+    code = adapter.send_mail.call_args.args[2]["code"]
+    client.post(response.url, {"code": code})
+
+    assert EmailAddress.objects.get(user=squatted, email=email).verified
+    squatted.refresh_from_db()
+    assert not squatted.has_usable_password()
+    # the mailbox owner's own session survives the password change
+    assert auth.get_user(client) == squatted
 
 
 ################################################################

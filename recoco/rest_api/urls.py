@@ -6,6 +6,7 @@ from rest_framework import routers
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from recoco.apps.addressbook import rest as addressbook_rest
+from recoco.apps.api_keys import rest as api_keys_rest
 from recoco.apps.conversations import rest as conversations_rest
 from recoco.apps.geomatics import rest as geomatics_rest
 from recoco.apps.home import rest as home_rest
@@ -18,6 +19,11 @@ from recoco.apps.training import rest as training_rest
 
 router = routers.DefaultRouter()
 
+router.register(
+    r"projects/(?P<project_id>[^/.]+)/tasks/(?P<task_id>[^/.]+)/followups",
+    tasks_rest.TaskFollowupViewSet,
+    basename="project-tasks-followups",
+)
 router.register(
     r"projects/(?P<project_id>[^/.]+)/tasks",
     tasks_rest.TaskViewSet,
@@ -171,6 +177,11 @@ auth_urls = [
         TokenRefreshView.as_view(),
         name="token-refresh",
     ),
+    path(
+        "auth/check/",
+        api_keys_rest.AuthCheckView.as_view(),
+        name="auth-check",
+    ),
 ]
 
 acra_tasks_urls = [
@@ -205,20 +216,27 @@ survey_urls = [
 ]
 
 
-def _collect_plugin_rest_urls():
+def _collect_plugin_rest_urls(pm=None):
+    """Plugin REST routes, each plugin behind a PluginURLResolver so they only
+    resolve on the tenants that have the plugin enabled.
+
+    No namespace is added: plugin REST url names stay global, as before.
+    """
     from recoco.apps.plugins.manager import get_plugin_manager
+    from recoco.apps.plugins.resolvers import PluginURLResolver
 
     urls = []
-    pm = get_plugin_manager()
-    for _name, plugin in pm.list_name_plugin():
+    if pm is None:
+        pm = get_plugin_manager()
+    for name, plugin in pm.list_name_plugin():
         rest_mod_name = getattr(plugin, "rest_urls_module", None)
         if not rest_mod_name:
             continue
         try:
             mod = importlib.import_module(rest_mod_name)
-            urls.extend(getattr(mod, "urlpatterns", []))
         except ImportError:
-            pass
+            continue
+        urls.append(PluginURLResolver(name, "", mod))
     return urls
 
 

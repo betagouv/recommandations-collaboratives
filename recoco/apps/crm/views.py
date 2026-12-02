@@ -75,6 +75,7 @@ from recoco.apps.home.utils import (
 )
 from recoco.apps.onboarding import utils as onboarding_utils
 from recoco.apps.plugins.manager import get_plugin_manager, get_site_plugin_manager
+from recoco.apps.plugins.utils import exclude_disabled_plugin_objects
 from recoco.apps.projects.models import (
     Document,
     Project,
@@ -103,9 +104,14 @@ from recoco.utils import (
 def site_projects_action_stream(site):
     ctype = ContentType.objects.get_for_model(Project)
 
+    actions = exclude_disabled_plugin_objects(
+        Action.objects.filter(site=site),
+        "actor_content_type",
+        "action_object_content_type",
+        "target_content_type",
+    )
     return (
-        Action.objects.filter(site=site)
-        .filter(
+        actions.filter(
             Q(target_content_type=ctype)
             | Q(action_object_content_type=ctype)
             | Q(actor_content_type=ctype)
@@ -577,11 +583,19 @@ def organization_details(request, organization_id):
 
     qs = get_queryset_for_site_organizations(request.site)
     organization = get_object_or_404(qs, pk=organization_id)
+    advisor_group_name = make_group_name_for_site("advisor", request.site)
 
     participants_everywhere = User.objects.filter(
         profile__organization=organization
-    )  # clean if we don't need to have their projects anymore
-    participants = participants_everywhere.filter(profile__sites=request.site)
+    ).order_by("-profile__deleted", "-is_active")
+
+    # clean if we don't need to have their projects anymore
+    participants = participants_everywhere.filter(profile__sites=request.site).annotate(
+        is_advisor=Exists(
+            Group.objects.filter(name=advisor_group_name, user=OuterRef("pk"))
+        ),
+    )
+    active_participant_count = participants.filter(is_active=True).count()
 
     members_stats = participants.aggregate(
         last_activity=Max("profile__previous_activity_at"),
@@ -619,10 +633,14 @@ def organization_details(request, organization_id):
     user_ct = ContentType.objects.get_for_model(User)
 
     actions = (
-        Action.objects.filter(site=request.site)
-        .filter(
-            actor_content_type=user_ct,
-            actor_object_id__in=participant_ids,
+        exclude_disabled_plugin_objects(
+            Action.objects.filter(
+                site=request.site,
+                actor_content_type=user_ct,
+                actor_object_id__in=participant_ids,
+            ),
+            "action_object_content_type",
+            "target_content_type",
         )
         .prefetch_related("actor", "action_object", "target")
         .order_by("-timestamp")[:MAX_ACTIVITY_DISPLAY]
@@ -723,11 +741,20 @@ def user_list(request):
     return render(request, "crm/user_list.html", locals())
 
 
+def get_human_user_or_404(request, user_id):
+    """A user of the current site that the CRM may change: never a bot, which
+    is managed from the server only (reactivating one would revive its keys).
+    """
+    return get_object_or_404(
+        User, pk=user_id, profile__sites=request.site, profile__is_bot=False
+    )
+
+
 @login_required
 def user_update(request, user_id=None):
     has_perm_or_403(request.user, "use_crm", request.site)
 
-    crm_user = get_object_or_404(User, pk=user_id, profile__sites=request.site)
+    crm_user = get_human_user_or_404(request, user_id)
     profile = crm_user.profile
 
     group_name = make_group_name_for_site("advisor", request.site)
@@ -813,7 +840,7 @@ def user_update(request, user_id=None):
 def user_deactivate(request, user_id=None):
     has_perm_or_403(request.user, "use_crm", request.site)
 
-    crm_user = get_object_or_404(User, pk=user_id, profile__sites=request.site)
+    crm_user = get_human_user_or_404(request, user_id)
 
     if request.method == "POST":
         deactivate_user(crm_user)
@@ -829,7 +856,7 @@ def user_deactivate(request, user_id=None):
 def user_reactivate(request, user_id=None):
     has_perm_or_403(request.user, "use_crm", request.site)
 
-    crm_user = get_object_or_404(User, pk=user_id, profile__sites=request.site)
+    crm_user = get_human_user_or_404(request, user_id)
 
     if request.method == "POST":
         if crm_user.profile.deleted:
@@ -847,7 +874,7 @@ def user_reactivate(request, user_id=None):
 def user_set_advisor(request, user_id=None):
     has_perm_or_403(request.user, "use_crm", request.site)
 
-    crm_user = get_object_or_404(User, pk=user_id, profile__sites=request.site)
+    crm_user = get_human_user_or_404(request, user_id)
     profile = crm_user.profile
 
     if request.method == "POST":
@@ -870,7 +897,7 @@ def user_set_advisor(request, user_id=None):
 def user_unset_advisor(request, user_id=None):
     has_perm_or_403(request.user, "use_crm", request.site)
 
-    crm_user = get_object_or_404(User, pk=user_id, profile__sites=request.site)
+    crm_user = get_human_user_or_404(request, user_id)
     profile = crm_user.profile
 
     if request.method == "POST":
@@ -946,11 +973,13 @@ def user_details(request, user_id):
     crm_user_is_admin = is_admin_for_current_site(crm_user)
 
     actions = (
-        (
+        exclude_disabled_plugin_objects(
             crm_user.actor_actions.exclude(
                 verb__in=[verbs.Project.REJECTED_BY, verbs.Project.VALIDATED_BY]
             )
-            | crm_user.action_object_actions.all()
+            | crm_user.action_object_actions.all(),
+            "action_object_content_type",
+            "target_content_type",
         )
         .order_by("-timestamp")[:MAX_ACTIVITY_DISPLAY]
         .select_related("action_object_content_type", "target_content_type")
@@ -1515,8 +1544,8 @@ def make_low_reach_project_query(
             ),
             last_reco_at=Max("tasks__created_on", filter=Q(tasks__public=True)),
             last_public_msg_at=Max(
-                "notes__created_on",
-                filter=Q(notes__public=True, notes__created_by__in=F("members__id")),
+                "public_messages__created",
+                filter=Q(public_messages__posted_by__in=F("members__id")),
             ),
             has_task_status=Exists(
                 Task.objects.filter(
@@ -1592,7 +1621,7 @@ def make_low_reach_project_query(
         qs.select_related("commune")
         .prefetch_related(
             "tasks",
-            "notes",
+            "public_messages",
             "switchtenders__profile__organization",
             "crm_annotations__tags",
         )
