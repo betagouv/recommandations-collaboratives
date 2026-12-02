@@ -20,10 +20,6 @@ CALLBACK_URL = reverse("openid_connect_callback", kwargs={"provider_id": "procon
 PROVIDER_LOGIN_URL = reverse(
     "openid_connect_login", kwargs={"provider_id": "proconnect"}
 )
-POPUP_DONE_URL = reverse(
-    "openid_connect_popup_done", kwargs={"provider_id": "proconnect"}
-)
-STATUS_URL = reverse("openid_connect_status", kwargs={"provider_id": "proconnect"})
 
 
 def _split(url):
@@ -56,18 +52,8 @@ def test_silent_login_redirects_to_provider_with_prompt_none(client):
     assert path == PROVIDER_LOGIN_URL
     assert params["auth_params"] == "prompt=none"
     assert params["next"] == "/projects/"
-    assert client.session[SILENT_LOGIN_SESSION_KEY] == "page"
+    assert client.session[SILENT_LOGIN_SESSION_KEY] is True
     assert client.session[SILENT_LOGIN_TRIED_SESSION_KEY] is True
-
-
-@pytest.mark.django_db
-def test_silent_login_popup_mode_ends_on_popup_done(client):
-    response = client.get(SILENT_URL, {"mode": "popup", "next": "/ignored/"})
-
-    _, params = _split(response.url)
-    assert params["next"] == POPUP_DONE_URL
-    assert params["auth_params"] == "prompt=none"
-    assert client.session[SILENT_LOGIN_SESSION_KEY] == "popup"
 
 
 ########################################################################
@@ -76,8 +62,8 @@ def test_silent_login_popup_mode_ends_on_popup_done(client):
 
 
 @pytest.mark.django_db
-def test_callback_login_required_in_page_mode_goes_back_to_login(client):
-    _set_session(client, **{SILENT_LOGIN_SESSION_KEY: "page"})
+def test_callback_login_required_goes_back_to_login(client):
+    _set_session(client, **{SILENT_LOGIN_SESSION_KEY: True})
     _stash_state(client, "x", {"process": "login", "next": "/projects/"})
 
     response = client.get(CALLBACK_URL, {"error": "login_required", "state": "x"})
@@ -91,18 +77,6 @@ def test_callback_login_required_in_page_mode_goes_back_to_login(client):
 
 
 @pytest.mark.django_db
-def test_callback_login_required_in_popup_mode_falls_back_to_interactive(client):
-    _set_session(client, **{SILENT_LOGIN_SESSION_KEY: "popup"})
-
-    response = client.get(CALLBACK_URL, {"error": "login_required", "state": "x"})
-
-    path, params = _split(response.url)
-    assert path == PROVIDER_LOGIN_URL
-    assert params["next"] == POPUP_DONE_URL
-    assert "auth_params" not in params
-
-
-@pytest.mark.django_db
 def test_callback_login_required_without_silent_marker_is_an_error(client):
     response = client.get(CALLBACK_URL, {"error": "login_required", "state": "x"})
 
@@ -112,32 +86,6 @@ def test_callback_login_required_without_silent_marker_is_an_error(client):
         t.name.endswith("socialaccount/authentication_error.html")
         for t in response.templates
     )
-
-
-########################################################################
-# popup done / status
-########################################################################
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("authenticated", [False, True])
-def test_status(client, authenticated):
-    if authenticated:
-        client.force_login(baker.make(auth_models.User))
-
-    response = client.get(STATUS_URL)
-
-    assert response.json() == {"authenticated": authenticated}
-
-
-@pytest.mark.django_db
-def test_popup_done(client):
-    client.force_login(baker.make(auth_models.User))
-
-    response = client.get(POPUP_DONE_URL)
-
-    assert response.status_code == 200
-    assert b"Connexion r\xc3\xa9ussie" in response.content
 
 
 ########################################################################
@@ -184,7 +132,7 @@ def test_login_page_no_silent_login_when_embedded(client):
     response = client.get(reverse("account_login"), {"embed": "1"})
 
     assert response.status_code == 200
-    assert b"data-popup-url" in response.content
+    assert SILENT_LOGIN_TRIED_SESSION_KEY not in client.session
 
 
 @pytest.mark.django_db

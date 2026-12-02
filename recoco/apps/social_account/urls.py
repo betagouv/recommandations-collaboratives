@@ -15,12 +15,6 @@ urlpatterns = [
                     views.silent_login,
                     name="openid_connect_silent_login",
                 ),
-                path(
-                    "popup/done/",
-                    views.popup_done,
-                    name="openid_connect_popup_done",
-                ),
-                path("status/", views.status, name="openid_connect_status"),
             ]
         ),
     )
