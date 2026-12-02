@@ -35,7 +35,9 @@ Overview
      - reserve a view to bots
    * - ``home.utils.find_verified_human_for_site``
      - find the person behind an email, refusing bots, disabled accounts and
-       accounts of other sites, without creating anything
+       accounts of other sites, without creating anything. Returns None if no user corresponds
+   * - ``home.utils.get_verified_human_for_site``
+     - same, raising an exception if there is none
    * - ``home.utils.UnavailableAccountException``
      - know that an account exists but cannot be used here
    * - ``home.validators.validate_email_for_site``
@@ -184,9 +186,9 @@ For a function view:
 
         @transaction.atomic
         def create(self, validated_data):
-            user = find_verified_human_for_site(
-                    validated_data["email"], self.current_site
-                )
+            user = get_verified_human_for_site(
+                validated_data["email"], self.current_site
+            )
             assign_collaborator(user, validated_data["project"])
             return validated_data
 
@@ -217,17 +219,22 @@ Use the two helpers instead of querying ``User`` by email.
 
 .. list-table::
    :header-rows: 1
-   :widths: 66 33
+   :widths: 50 25 25
 
    * - The email matches
      - ``find_verified_...``
+     - ``get_verified_...``
    * - nobody
      - ``None``
+     - exception
    * - an account of the site
+     - the account
      - the account
    * - an account of another site
      - exception
+     - exception
    * - a bot or a disabled account
+     - exception
      - exception
 
 The exception is ``UnavailableAccountException``. It is raised as soon as one of

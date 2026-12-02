@@ -7,6 +7,7 @@ from model_bakery import baker
 from recoco.apps.home.utils import (
     UnavailableAccountException,
     find_verified_human_for_site,
+    get_verified_human_for_site,
 )
 
 ########################################################################
@@ -106,3 +107,19 @@ def test_find_verified_human_for_site_refuses_disabled_account(
 
     with pytest.raises(UnavailableAccountException):
         find_verified_human_for_site(staff_user.username, current_site)
+
+
+########################################################################
+# get user for site
+########################################################################
+
+
+@pytest.mark.django_db
+def test_get_verified_human_for_site_returns_user_of_the_site(current_site, staff_user):
+    assert get_verified_human_for_site(staff_user.username, current_site) == staff_user
+
+
+@pytest.mark.django_db
+def test_get_verified_human_for_site_refuses_unknown_email(current_site):
+    with pytest.raises(UnavailableAccountException):
+        get_verified_human_for_site("jane@example.com", current_site)

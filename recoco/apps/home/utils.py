@@ -138,10 +138,22 @@ def find_verified_human_for_site(email, site):
             or site not in user.profile.sites.all()
         ):
             raise UnavailableAccountException(
-                "Cette adresse correspond à un compte qui n'est pas utilisable ici."
+                "Aucun compte utilisable ici ne correspond à cette adresse."
             )
 
     return users.first()
+
+
+def get_verified_human_for_site(email, site):
+    """Return the user with given email, whose account must be usable on the site"""
+    user = find_verified_human_for_site(email, site)
+
+    if user is None:
+        raise UnavailableAccountException(
+            "Aucun compte utilisable ici ne correspond à cette adresse."
+        )
+
+    return user
 
 
 # rgpd users auto deletion
