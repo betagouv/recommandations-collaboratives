@@ -15,12 +15,13 @@ from recoco.apps.home.utils import (
     UnavailableAccountException,
     get_verified_human_for_site,
 )
+from recoco.apps.invites.models import Invite
 from recoco.apps.tasks import models as task_models
 from recoco.rest_api.serializers import BaseSerializerMixin
 from recoco.utils import get_group_for_site
 
 from .models import Document, Note, Project, ProjectSite, Topic, UserProjectStatus
-from .utils import assign_advisor, assign_collaborator
+from .utils import assign_collaborator, assign_role, set_owner
 
 
 class TopicSerializer(serializers.HyperlinkedModelSerializer):
@@ -368,6 +369,18 @@ class NewProjectSerializer(ProjectSerializer):
         return project
 
 
+class ProjectMemberSerializer(serializers.Serializer):
+    """Someone attached to a project, with the invite roles they hold on it"""
+
+    email = serializers.EmailField(source="user.email")
+    first_name = serializers.CharField(source="user.first_name")
+    last_name = serializers.CharField(source="user.last_name")
+    roles = serializers.ListField(
+        child=serializers.ChoiceField(choices=Invite.INVITE_ROLES)
+    )
+    is_owner = serializers.BooleanField()
+
+
 class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
     """Attach someone, given by email, to a project with the given role"""
 
@@ -391,10 +404,7 @@ class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
         project = validated_data["project"]
         role = validated_data["role"]
 
-        if role == "COLLABORATOR":
-            joined = assign_collaborator(user, project)
-        elif role == "SWITCHTENDER":
-            joined = assign_advisor(user, project, site=self.current_site)
+        joined = assign_role(user, project, role, self.current_site)
 
         # already held the role: the view answers a 200, not a 201
         self.created = joined
@@ -407,6 +417,25 @@ class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
                 action_object=project,
                 target=project,
             )
+
+        # the email was validated into its user, answer with the email given
+        return {**validated_data, "email": self.initial_data["email"]}
+
+
+class ProjectOwnerSerializer(BaseSerializerMixin, serializers.Serializer):
+    """Make someone, given by email, the owner of a project"""
+
+    email = serializers.EmailField(max_length=150)
+
+    def validate_email(self, value):
+        # converts email from string to user at this point
+        return validate_and_get_user_for_site(value, self.current_site)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        user = validated_data["email"]  # validation converted email to user
+
+        set_owner(user, validated_data["project"])
 
         # the email was validated into its user, answer with the email given
         return {**validated_data, "email": self.initial_data["email"]}
