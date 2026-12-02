@@ -130,19 +130,19 @@ api_urls = [
         name="projects-list",
     ),
     path(
-        "projects/<int:project_id>/members-advisors/",
-        projects_rest.ProjectMembershipOrAdvisorList.as_view(),
-        name="projects-members-advisors-list",
+        "projects/<int:project_id>/participants/",
+        projects_rest.ProjectParticipantList.as_view(),
+        name="projects-participants-list",
     ),
     path(
-        "projects/<int:project_id>/members-advisors/<str:email>/",
-        projects_rest.ProjectMembershipDetail.as_view(),
-        name="projects-members-advisors-detail",
+        "projects/<int:project_id>/participants/<str:email>/",
+        projects_rest.ProjectParticipantDetail.as_view(),
+        name="projects-participants-detail",
     ),
     path(
-        "projects/<int:project_id>/members-advisors/<str:email>/<str:role>/",
-        projects_rest.ProjectMembershipRoleDetail.as_view(),
-        name="projects-members-advisors-role-detail",
+        "projects/<int:project_id>/participants/<str:email>/<str:role>/",
+        projects_rest.ProjectParticipantRoleDetail.as_view(),
+        name="projects-participants-role-detail",
     ),
     path(
         "projects/<int:project_id>/owner/",

@@ -368,7 +368,7 @@ class NewProjectSerializer(ProjectSerializer):
         return project
 
 
-class ProjectMemberSerializer(serializers.Serializer):
+class ProjectParticipantSerializer(serializers.Serializer):
     """Someone attached to a project, with the invite roles they hold on it"""
 
     email = serializers.EmailField(source="user.email")
@@ -378,7 +378,7 @@ class ProjectMemberSerializer(serializers.Serializer):
     is_owner = serializers.BooleanField()
 
 
-class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
+class ProjectParticipantRoleSerializer(BaseSerializerMixin, serializers.Serializer):
     """Attach someone, given by email, to a project with the given role"""
 
     # verb of the history entry for each role, as the invitation writes it
