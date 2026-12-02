@@ -110,6 +110,16 @@
       box-shadow: none;
     }
   }
+  &--blue {
+    .fr-select {
+      box-shadow: inset 0 -2px 0 0 var(--light-border-default-blue-france, #6A6AF4);
+    }
+  }
+  &--sm {
+    .fr-select {
+      font-size: 0.875rem;
+    }
+  }
 }
 
 /* ¯¯¯¯ *\
@@ -891,6 +901,10 @@ form > p {
   background-color: #fdcd6d;
 }
 
+.bg-grey-active {
+  background: var(--light-decisions-background-background-transparent-active, rgba(0, 0, 0, 0.08));
+}
+
 /* ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯ *\
    Buttons
 \* ˍˍˍˍˍˍˍˍˍˍˍˍˍˍˍ */
@@ -1047,6 +1061,15 @@ a.fr-text-inverted--grey {
       background-color: var(--light-background-default-grey, #eee) !important;
     }
   }
+}
+
+// Button badge
+
+.fr-btn-badge {
+  height: 1.5rem;
+  color: var(--light-decisions-text-text-mention-grey, #666);
+  padding: 2px 6px;
+  border: 1px solid var(--light-decisions-text-text-mention-grey, #666);
 }
 
 .border-none {
@@ -1256,8 +1279,8 @@ a.fr-text-inverted--grey {
   Size
 \* ˍˍˍ */
 
-.w-49 {
-  width: 49%;
+@each $i in (10, 20, 30, 40, 60, 49) {
+  .w-#{$i} { width: #{$i * 1%}; }
 }
 
 .w-360px {

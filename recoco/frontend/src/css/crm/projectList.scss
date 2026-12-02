@@ -1,9 +1,12 @@
 .project-list-crm {
   .project-list-crm__filters {
     display: flex;
-    flex-direction: row;
-    align-items: center;
+    flex-direction: column;
     gap: 1rem;
+    &-section {
+      display: flex;
+      line-height: 1rem;
+    }
     .filter__label,
     label {
       color: var(--light-text-mention-grey, #666);

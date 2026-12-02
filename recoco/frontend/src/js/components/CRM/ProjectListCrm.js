@@ -1,14 +1,14 @@
 import Alpine from 'alpinejs';
-import api, { projectsUrl } from '../../utils/api';
+import api, { departmentsUrl, projectsUrl} from '../../utils/api';
 import { ToastType } from '../../models/toastType';
 import { ProjectStatus } from '../../models/projectStatus.enum';
 
-Alpine.data('ProjectListCrm', (departments, regions) => ({
+Alpine.data('ProjectListCrm', (regions) => ({
   dataLoaded: false,
   projects: [],
   projectsToDisplay: [],
   projectsTotal: 0,
-  departments: JSON.parse(departments.textContent),
+  departments: [],
   regions: JSON.parse(regions.textContent),
   territorySelectAll: true,
   backendSearch: {
@@ -16,6 +16,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     searchDepartment: [],
     searchStatus: [],
     pluginFilters: {},
+    ordering:""
   },
   searchText: '',
   pagination: {
@@ -23,6 +24,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     limit: 20,
     total: 0,
   },
+  badges: [],
   ProjectStatus,
   options: [
     {
@@ -85,7 +87,13 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     this.pagination.total = Math.ceil(
       projectsResponse.count / this.pagination.limit
     );
+    this.loadDepartmentData();
     this.dataLoaded = true;
+  },
+  async loadDepartmentData() {
+    const allDepartments = await api.get(departmentsUrl()).then((response) => response.data);
+    // transformation of array to hash map
+    this.departments = Object.fromEntries(allDepartments.map(x => [x.code, x.name]));
   },
   /************************
    * Filtering functions
@@ -102,20 +110,17 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     if (!event.detail) return;
 
     this.backendSearch.searchDepartment = [...event.detail];
-    const projects = await this.handleProjectSearch();
-    this.updateProjectListAndPagination(projects);
+    this.onSearch()
   },
 
-  async saveSelectedStatus(event) {
-    if (!event.detail) return;
-
-    this.backendSearch.searchStatus = [...event.detail];
-    const projects = await this.handleProjectSearch();
-    this.updateProjectListAndPagination(projects);
+  async saveSelectedFilter(event, filterName) {
+    this.backendSearch[filterName] = event;
+    this.onSearch()
   },
 
   async onSearch() {
     const projects = await this.handleProjectSearch();
+    this.buildSearchSummaryBadge();
     this.updateProjectListAndPagination(projects);
   },
 
@@ -127,6 +132,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
         search: this.backendSearch.searchText,
         departments: this.backendSearch.searchDepartment,
         status: this.backendSearch.searchStatus,
+
       });
     } catch (error) {
       this.$store.app.displayToastMessage({
@@ -135,6 +141,40 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
       });
       throw new Error(`Error while searching projects`, error);
     }
+  },
+
+  buildSearchSummaryBadge() {
+    if(this.backendSearch.searchText !== '') {
+      this.badges.push({ value: this.backendSearch.searchText, type: 'searchText'});
+    }
+    if(this.backendSearch.searchDepartment.length > 0) {
+      this.backendSearch.searchDepartment.forEach(code => {
+        this.badges.push({ value: `${code} - ${this.departments[code]}`, type: 'searchDepartment'})
+      });
+    }
+    if(this.backendSearch.searchStatus.length > 0) {
+      this.backendSearch.searchStatus.forEach(statut => {
+        this.badges.push({ value: ProjectStatus[statut].text, type: 'searchStatus'})
+      });
+    }
+  },
+
+  onClickBadgeRemoveFilter(type) {
+    switch (type) {
+      case 'searchText':
+        this.badges = this.badges.filter(x => x.type != type);
+        this.backendSearch.searchText = '';
+        break;
+      case 'searchDepartment':
+
+        break;
+      case 'searchStatus':
+        this.badges = this.badges.filter(x => x.type != type);
+        this.backendSearch.searchStatus = [];
+        break;
+    }
+    this.onSearch();
+
   },
 
   /**
@@ -180,6 +220,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
           departments: this.backendSearch.searchDepartment,
           status: this.backendSearch.searchStatus,
           extraParams: this.backendSearch.pluginFilters,
+          ordering: this.backendSearch.ordering
         })
       );
       return response.data;

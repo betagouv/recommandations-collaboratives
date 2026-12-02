@@ -1180,6 +1180,21 @@ def project_list(request):
         "regions": list(RegionSerializer(region_queryset, many=True).data),
         "plugin_columns": plugin_columns,
         "plugin_filters": plugin_filters,
+        "sort_options": [
+            ("-created_on", "Date de dépôt (plus récent en premier)"),
+            ("created_on", "Date de dépôt (plus ancien en premier)"),
+        ],
+        "default_sort": "-created_on",
+        "status_options": [
+            ("PRE_DRAFT", "Incomplet"),
+            ("DRAFT", "A modérer"),
+            ("TO_PROCESS", "A traiter"),
+            ("READY", "En attente"),
+            ("IN_PROGRESS", "En cours"),
+            ("DONE", "Traité"),
+            ("STUCK", "Interrompu"),
+            ("REJECTED", "Rejeté"),
+        ],
     }
 
     return render(request, "crm/project_list.html", context)
