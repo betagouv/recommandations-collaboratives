@@ -138,7 +138,7 @@ def find_verified_human_for_site(email, site):
             or site not in user.profile.sites.all()
         ):
             raise UnavailableAccountException(
-                "Cette adresse correspond à un compte qui n'est pas utilisable ici."
+                "Aucun compte utilisable ici ne correspond à cette adresse."
             )
 
     return users.first()
@@ -152,19 +152,6 @@ def get_verified_human_for_site(email, site):
         raise UnavailableAccountException(
             "Aucun compte utilisable ici ne correspond à cette adresse."
         )
-
-    return user
-
-
-@transaction.atomic
-def get_or_create_user_for_site(email, site):
-    """Return the user with given email, created on the site if needed"""
-    user = find_verified_human_for_site(email, site)
-
-    if user is None:
-        email = email.lower()
-        user = User.objects.create_user(username=email, email=email)
-        user.profile.sites.add(site)
 
     return user
 

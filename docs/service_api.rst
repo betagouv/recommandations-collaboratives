@@ -35,9 +35,9 @@ Overview
      - reserve a view to bots
    * - ``home.utils.find_verified_human_for_site``
      - find the person behind an email, refusing bots, disabled accounts and
-       accounts of other sites, without creating anything
-   * - ``home.utils.get_or_create_user_for_site``
-     - same, creating the account if there is none
+       accounts of other sites, without creating anything. Returns None if no user corresponds
+   * - ``home.utils.get_verified_human_for_site``
+     - same, raising an exception if there is none
    * - ``home.utils.UnavailableAccountException``
      - know that an account exists but cannot be used here
    * - ``home.validators.validate_email_for_site``
@@ -127,7 +127,7 @@ Then write one plain permission class, next to the views:
                 request.user, "sites.manage_project_members", request.site
             )
 
-Always check against ``request.site``. ``has_perm`` trusts the object it is
+When handling an existing object, always check against ``request.site``. ``has_perm`` trusts the object it is
 given, and passing an object of another site can wrongly grant access.
 
 2. The view
@@ -188,7 +188,7 @@ For a function view:
 
         @transaction.atomic
         def create(self, validated_data):
-            user = get_or_create_user_for_site(
+            user = get_verified_human_for_site(
                 validated_data["email"], self.current_site
             )
             assign_collaborator(user, validated_data["project"])
@@ -225,10 +225,10 @@ Use the two helpers instead of querying ``User`` by email.
 
    * - The email matches
      - ``find_verified_...``
-     - ``get_or_create_...``
+     - ``get_verified_...``
    * - nobody
      - ``None``
-     - new account
+     - exception
    * - an account of the site
      - the account
      - the account
@@ -242,23 +242,15 @@ Use the two helpers instead of querying ``User`` by email.
 The exception is ``UnavailableAccountException``. It is raised as soon as one of
 the matching accounts cannot be used.
 
-The username and main email are matched regardless of case. Accounts are now
-limited to one address (``ACCOUNT_MAX_EMAIL_ADDRESSES``), but older ones may
-still hold others: those only count once verified, since anyone could add the
-address of someone else to their account.
+The username and main email are matched regardless of case.
 
 .. note::
 
-    The username and main email are trusted as is: "verified" is about those
-    other addresses. Finding an account does not prove that its owner confirmed
+    The username and main email are trusted as is. Finding an account does not prove that its owner confirmed
     the main email.
 
 A new account has a lowercased email, no usable password, and access to the
 site. Nobody is notified by the helpers.
-
-``get_or_create_user_for_site`` creates the account and gives it the site in one
-transaction. Two calls for the same new email at the same time still collide on
-the unique username: the second one raises ``IntegrityError``.
 
 
 Responses
