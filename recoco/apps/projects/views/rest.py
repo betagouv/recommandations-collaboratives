@@ -172,7 +172,7 @@ class ProjectDetail(
 
 
 class ProjectMembershipCreate(CreateAPIView):
-    """Attach a participant, an advisor or an observer to a project
+    """Attach a collaborator, an advisor or an observer to a project
 
     The person is given by email, in the `email` field, and must already have
     an account on the current site. The `role` field says how it is attached
