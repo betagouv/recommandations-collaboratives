@@ -86,7 +86,8 @@ class ProConnectSilentLoginMiddleware:
     """
     On the login page, try once per session to log the user in through
     ProConnect without interaction (prompt=none). Not used when embedded:
-    ProConnect cannot run inside an iframe.
+    ProConnect cannot run inside an iframe, supporting it requires a
+    dedicated development.
     """
 
     def __init__(self, get_response):
