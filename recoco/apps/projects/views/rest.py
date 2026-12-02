@@ -174,27 +174,27 @@ class ProjectDetail(
 class ProjectMembershipCreate(CreateAPIView):
     """Attach a collaborator or an advisor to a project
 
-    The person is given by email, in the `email` field, and must already have
-    an account on the current site. The `role` field says how it is attached
-    to the project:
+     The person is given by email, in the `email` field, and must already have
+     an account on the current site. The `role` field says how it is attached
+     to the project:
 
-    - `COLLABORATOR`: a participant, member of the project team;
-    - `SWITCHTENDER`: an advisor, who follows the project for the site.
+     - `COLLABORATOR`: a participant, member of the project team;
+     - `SWITCHTENDER`: an advisor, who follows the project for the site.
 
-    The attachment is immediate: unlike an invitation, no email is sent and
-    there is nothing to accept. It answers a `201` when the person gets the
-    role, and a `200` when they already held it on this project, which is then
-    a no-op.
+     The attachment is immediate: unlike an invitation, no email is sent and
+     there is nothing to accept. It answers a `201` when the person gets the
+     role, and a `200` when they already held it on this project, which is then
+     a no-op.
 
-   An unknown email, or the one of an account of
-    another site, of a disabled account or of a bot, is rejected with a `400`.
-    The project history records that the person joined, the first time they
-    get the role.
+    An unknown email, or the one of an account of
+     another site, of a disabled account or of a bot, is rejected with a `400`.
+     The project history records that the person joined, the first time they
+     get the role.
 
-    The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
-    authenticate with a service API key: only bots may attach people this way.
-    No site group holds the permission, it is granted per site to bots.
+     The project has to be one of the current site, and the caller needs the
+     `sites.manage_project_members` permission on that site, and must
+     authenticate with a service API key: only bots may attach people this way.
+     No site group holds the permission, it is granted per site to bots.
     """
 
     authentication_classes = WITH_SERVICE_API_KEY
@@ -280,7 +280,7 @@ class ProjectListCreate(ListCreateAPIView):
 
     def get_permissions(self):
         if self.request.method == "POST":
-            perm_class = [IsServiceAPIKey, CanCreateProjects]
+            perm_class = IsServiceAPIKey & CanCreateProjects
         else:
             common_perm = permissions.IsAuthenticated
             # people see the projects they are given access to
