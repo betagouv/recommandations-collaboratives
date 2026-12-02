@@ -32,6 +32,7 @@ from rest_framework.views import APIView
 from recoco import verbs
 from recoco.apps.api_keys.authentication import WITH_SERVICE_API_KEY
 from recoco.apps.api_keys.permissions import IsServiceAPIKey
+from recoco.apps.conversations.permissions import BaseConversationPermission
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.rest_api.filters import (
     TagsFilterbackend,
@@ -42,7 +43,6 @@ from recoco.rest_api.pagination import (
     LargeResultsSetPagination,
     StandardResultsSetPagination,
 )
-from recoco.rest_api.permissions import BaseConversationPermission
 from recoco.utils import (
     get_group_for_site,
     has_perm,
@@ -726,13 +726,20 @@ class TopicViewSet(viewsets.ReadOnlyModelViewSet):
 # /projects/status/:X (PATCH => "status")
 
 
+class IsProjectLister(permissions.BasePermission):
+    """Advisors and staff of the site, who may list its projects"""
+
+    def has_permission(self, request, view):
+        return has_perm(request.user, "sites.list_projects", request.site)
+
+
 class ProjectSiteViewSet(viewsets.GenericViewSet):
     """
     API endpoint for listing project state relative to a site
     """
 
     serializer_class = ProjectSiteSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsProjectLister]
 
     def get_queryset(self):
         qs = models.ProjectSite.objects.filter(site=self.request.site)
@@ -745,16 +752,12 @@ class ProjectSiteViewSet(viewsets.GenericViewSet):
         return qs
 
     def list(self, request):
-        has_perm_or_403(self.request.user, "list_projects", self.request.site)
-
         serializer = self.get_serializer_class()
         data = serializer(self.get_queryset(), many=True).data
 
         return Response(data, status=status.HTTP_200_OK)
 
     def partial_update(self, request, pk=None):
-        has_perm_or_403(self.request.user, "list_projects", self.request.site)
-
         project_site = get_object_or_404(
             self.get_queryset(),
             pk=pk,
