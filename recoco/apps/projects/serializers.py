@@ -255,7 +255,7 @@ API_PROJECT_STATES = [
 ]
 
 
-def validate_user_for_site(email, site):
+def validate_and_get_user_for_site(email, site):
     """Return the user with given email, refusing an unknown or unusable account"""
     try:
         return get_verified_human_for_site(email, site)
@@ -301,7 +301,8 @@ class NewProjectSerializer(ProjectSerializer):
     )
 
     def validate_owner_email(self, value):
-        return validate_user_for_site(value, self.current_site)
+        # converts email from string to user at this point
+        return validate_and_get_user_for_site(value, self.current_site)
 
     def validate(self, data):
         if ("location_y" in data) != ("location_x" in data):
@@ -332,7 +333,7 @@ class NewProjectSerializer(ProjectSerializer):
     def create(self, validated_data):
         validated_data.pop("insee")
         validated_data.pop("postcode")
-        owner = validated_data.pop("owner_email")
+        owner = validated_data.pop("owner_email")  # validation converted email to user
         # status is not a field of the project, but of its site
         status = validated_data.pop("status")
 
@@ -381,11 +382,12 @@ class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
     role = serializers.ChoiceField(choices=["COLLABORATOR", "SWITCHTENDER"])
 
     def validate_email(self, value):
-        return validate_user_for_site(value, self.current_site)
+        # converts email from string to user at this point
+        return validate_and_get_user_for_site(value, self.current_site)
 
     @transaction.atomic
     def create(self, validated_data):
-        user = validated_data["email"]
+        user = validated_data["email"]  # validation converted email to user
         project = validated_data["project"]
         role = validated_data["role"]
 
