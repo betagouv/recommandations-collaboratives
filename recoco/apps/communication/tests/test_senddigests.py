@@ -297,3 +297,45 @@ def test_command_pending_reminders_not_sent_if_project_muted(
 
 
 # eof
+
+
+@pytest.mark.django_db
+def test_command_do_not_send_digest_to_bots(mocker, make_project, service_account):
+    # nb: does not test reminder digest (but bot shouldn't be project owner
+
+    random = baker.make(auth_models.User)
+    project = make_project(members=[random, service_account])
+    mocker.patch(
+        "recoco.apps.communication.digests.send_reminder_digests_by_project",
+        return_value=False,
+    )
+    new_reco = mocker.patch(
+        "recoco.apps.communication.digests.send_digests_for_new_recommendations_by_user"
+    )
+    general = mocker.patch(
+        "recoco.apps.communication.digests.send_digest_for_non_switchtender_by_user"
+    )
+
+    call_command("senddigests")
+
+    assert project.members.filter(pk=service_account.pk).exists()
+    # first arg is user to send digest to
+    sent_to = [
+        calls.args[0] for calls in new_reco.call_args_list + general.call_args_list
+    ]
+    assert service_account not in sent_to
+
+
+@pytest.mark.django_db
+def test_command_do_not_send_msg_digest_to_bots(mocker, make_project, service_account):
+    random = baker.make(auth_models.User)
+    make_project(members=[random, service_account])
+    msg_digest = mocker.patch(
+        "recoco.apps.communication.digests.send_msg_digest_by_user_and_project"
+    )
+
+    call_command("sendmsgdigests")
+
+    # second arg is user to send digest to
+    sent_to = [calls.args[1] for calls in msg_digest.call_args_list]
+    assert service_account not in sent_to
