@@ -1,5 +1,5 @@
 import Alpine from 'alpinejs';
-import api, { departmentsUrl, projectsUrl} from '../../utils/api';
+import api, { projectsUrl } from '../../utils/api';
 import { ToastType } from '../../models/toastType';
 import { ProjectStatus } from '../../models/projectStatus.enum';
 
@@ -79,6 +79,9 @@ Alpine.data('ProjectListCrm', (regions) => ({
     },
   ].map(opt => {return {...opt, color: `${opt.color} fr-badge fr-badge--no-icon font-size-10px`}}),
   displayProjectIndex: false,
+  get regionDepartments() {
+      return this.regions.flatMap((region) => region.departments);
+  },
   async init() {
     const projectsResponse = await this.getProjects();
     this.projects.push([...projectsResponse.results]);
@@ -87,13 +90,11 @@ Alpine.data('ProjectListCrm', (regions) => ({
     this.pagination.total = Math.ceil(
       projectsResponse.count / this.pagination.limit
     );
-    this.loadDepartmentData();
-    this.dataLoaded = true;
-  },
-  async loadDepartmentData() {
-    const allDepartments = await api.get(departmentsUrl()).then((response) => response.data);
     // transformation of array to hash map
-    this.departments = Object.fromEntries(allDepartments.map(x => [x.code, x.name]));
+    this.departments = Object.fromEntries(
+      this.regionDepartments.map(({ code, name }) => [code, name])
+    );
+    this.dataLoaded = true;
   },
   /************************
    * Filtering functions
@@ -109,7 +110,8 @@ Alpine.data('ProjectListCrm', (regions) => ({
   async saveSelectedDepartment(event) {
     if (!event.detail) return;
 
-    this.backendSearch.searchDepartment = [...event.detail];
+    const allSelected = event.detail.length == this.regionDepartments.length;
+    this.backendSearch.searchDepartment = allSelected ? [] : [...event.detail];
     this.onSearch()
   },
 
@@ -144,12 +146,13 @@ Alpine.data('ProjectListCrm', (regions) => ({
   },
 
   buildSearchSummaryBadge() {
+    this.badges = [];
     if(this.backendSearch.searchText !== '') {
       this.badges.push({ value: this.backendSearch.searchText, type: 'searchText'});
     }
     if(this.backendSearch.searchDepartment.length > 0) {
       this.backendSearch.searchDepartment.forEach(code => {
-        this.badges.push({ value: `${code} - ${this.departments[code]}`, type: 'searchDepartment'})
+        this.badges.push({ value: `${code} - ${this.departments[code]}`, type: 'searchDepartment', code })
       });
     }
     if(this.backendSearch.searchStatus.length > 0) {
@@ -159,17 +162,19 @@ Alpine.data('ProjectListCrm', (regions) => ({
     }
   },
 
-  onClickBadgeRemoveFilter(type) {
-    switch (type) {
+  onClickBadgeRemoveFilter(badge) {
+    switch (badge.type) {
       case 'searchText':
-        this.badges = this.badges.filter(x => x.type != type);
         this.backendSearch.searchText = '';
         break;
       case 'searchDepartment':
-
-        break;
+        if (this.backendSearch.searchDepartment.length === 1) {
+          this.$dispatch('reset-departments-selector');
+        } else {
+          this.$dispatch('unselect-department', badge.code);
+        }
+        return;
       case 'searchStatus':
-        this.badges = this.badges.filter(x => x.type != type);
         this.backendSearch.searchStatus = [];
         break;
     }
