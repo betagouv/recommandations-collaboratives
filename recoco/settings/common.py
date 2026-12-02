@@ -279,6 +279,7 @@ CONTENT_SECURITY_POLICY = {
             "https://data.geopf.fr",
             "https://*.tile.openstreetmap.fr",
             "https://storage.crisp.chat",  # help to display img shared in chat
+            "https://cdn.jsdelivr.net/npm/swagger-ui-dist@latest/favicon-32x32.png",
         ],
         "script-src": [
             SELF,
@@ -286,12 +287,15 @@ CONTENT_SECURITY_POLICY = {
             "https://client.crisp.chat",
             "https://www.google.com",
             "https://www.gstatic.com/",
+            "https://cdn.jsdelivr.net/npm/swagger-ui-dist@latest/swagger-ui-standalone-preset.js",
+            "https://cdn.jsdelivr.net/npm/swagger-ui-dist@latest/swagger-ui-bundle.js",
             UNSAFE_EVAL,
             UNSAFE_INLINE,  # fixme
         ],  # fixme with @alpine/csp and manual checks
         "style-src": [
             SELF,
             "https://client.crisp.chat",
+            "https://cdn.jsdelivr.net/npm/swagger-ui-dist@latest/swagger-ui.css",
             UNSAFE_INLINE,  # crisp uses this
         ],  # fixme with @alpine/csp and manual checks
         "worker-src": [SELF, "blob:", "https://*.crisp.chat"],
