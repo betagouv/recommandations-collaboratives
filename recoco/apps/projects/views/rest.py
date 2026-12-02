@@ -172,20 +172,19 @@ class ProjectDetail(
 
 
 class ProjectMembershipCreate(CreateAPIView):
-    """Attach a collaborator, an advisor or an observer to a project
+    """Attach a collaborator or an advisor to a project
 
     The person is given by email, in the `email` field, and must already have
     an account on the current site. The `role` field says how it is attached
     to the project:
 
     - `COLLABORATOR`: a participant, member of the project team;
-    - `SWITCHTENDER`: an advisor, who follows the project for the site;
-    - `OBSERVER`: an observer, an advisor who is only kept informed.
+    - `SWITCHTENDER`: an advisor, who follows the project for the site.
 
     The attachment is immediate: unlike an invitation, no email is sent and
-    there is nothing to accept. Attaching someone who already holds the role
-    on this project is a no-op, and still answers a `201`. Attaching an advisor
-    as an observer, or the other way around, switches their role.
+    there is nothing to accept. It answers a `201` when the person gets the
+    role, and a `200` when they already held it on this project, which is then
+    a no-op.
 
     No account is ever created: an unknown email, or the one of an account of
     another site, of a disabled account or of a bot, is rejected with a `400`.
@@ -207,13 +206,18 @@ class ProjectMembershipCreate(CreateAPIView):
         self.project = get_object_or_404(
             models.Project.on_site, pk=self.kwargs["project_id"]
         )
-        return super().create(request, *args, **kwargs)
+        response = super().create(request, *args, **kwargs)
+        if not self.created:
+            # the person already held the role, nothing was created
+            response.status_code = status.HTTP_200_OK
+        return response
 
     def perform_create(self, serializer):
         serializer.save(project=self.project)
+        self.created = serializer.created
 
 
-class ProjectList(ListCreateAPIView):
+class ProjectListCreate(ListCreateAPIView):
     """List the projects of the user, or create a project on the current site
 
     `GET` lists the projects visible to the authenticated user. A bot needs

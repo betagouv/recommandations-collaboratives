@@ -347,7 +347,7 @@ def test_bot_attaches_an_advisor(
 
 
 @pytest.mark.django_db
-def test_bot_attaches_an_observer(
+def test_observer_role_is_rejected(
     bot_client, service_account, current_site, project, staff_user
 ):
     assign_perm("sites.manage_project_members", service_account, current_site)
@@ -359,16 +359,10 @@ def test_bot_attaches_an_observer(
         data={"email": "john@example.com", "role": "OBSERVER"},
     )
 
-    assert response.status_code == 201
-
-    switchtending = models.ProjectSwitchtender.objects.get(
-        project=project, switchtender=staff_user, site=current_site
-    )
-    assert switchtending.is_observer is True
-    assert Action.objects.filter(
-        actor_object_id=str(staff_user.pk), verb=verbs.Project.BECAME_OBSERVER
-    ).exists()
-    assert not notifications_models.Notification.objects.exists()
+    # the observer role is bound to disappear
+    assert response.status_code == 400
+    assert "role" in response.data
+    assert not models.ProjectSwitchtender.objects.filter(project=project).exists()
 
 
 @pytest.mark.django_db
@@ -385,7 +379,8 @@ def test_attaching_again_writes_no_new_history(
     second_response = bot_client.post(url, data=data)
 
     assert first_response.status_code == 201
-    assert second_response.status_code == 201
+    # the person already holds the role, nothing is created
+    assert second_response.status_code == 200
     assert models.ProjectMember.objects.filter(project=project).count() == 1
     assert Action.objects.filter(verb=verbs.Project.JOINED_BY_INVITATION).count() == 1
 
