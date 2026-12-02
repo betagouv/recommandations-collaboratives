@@ -203,7 +203,6 @@ class ProjectDetail(
             return Response(UserProjectSerializer(p, context=context).data)
         return Response(write_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @extend_schema(request=None, responses={204: None})
     def delete(self, request, project_id, format=None):
         project = get_object_or_404(models.Project.on_site, pk=project_id)
         delete_project(project)
