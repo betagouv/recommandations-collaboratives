@@ -1185,6 +1185,16 @@ def project_list(request):
             ("created_on", "Date de dépôt (plus ancien en premier)"),
         ],
         "default_sort": "-created_on",
+        "status_options": [
+            ("PRE_DRAFT", "Incomplet"),
+            ("DRAFT", "A modérer"),
+            ("TO_PROCESS", "A traiter"),
+            ("READY", "En attente"),
+            ("IN_PROGRESS", "En cours"),
+            ("DONE", "Traité"),
+            ("STUCK", "Interrompu"),
+            ("REJECTED", "Rejeté"),
+        ],
     }
 
     return render(request, "crm/project_list.html", context)

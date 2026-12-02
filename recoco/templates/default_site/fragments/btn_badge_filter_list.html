@@ -1,0 +1,7 @@
+
+
+<div class="d-flex align-items-center gap-1 flex-wrap">
+    <template x-for="badge in badges">
+        <button class="fr-badge fr-badge--sm fr-btn-badge fr-icon-close-circle-line fr-btn--icon-right no-wrap" x-text="badge.value" @click="onClickBadgeRemoveFilter(badge.type)"></button>
+    </template>
+</div>
