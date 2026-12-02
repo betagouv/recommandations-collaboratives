@@ -1,7 +1,17 @@
+{% comment %}
 
+    Template: btn_badge_filter_list.html
+    Description: display badge to manipulate filter
 
+    Context Variables:
+        - badges: array (value: string, type: string)
+
+    Method:
+        - onClickBadgeRemoveFilter: to remove a badge and update filter
+
+{% endcomment %}
 <div class="d-flex align-items-center gap-1 flex-wrap">
     <template x-for="badge in badges">
-        <button class="fr-badge fr-badge--sm fr-btn-badge fr-icon-close-circle-line fr-btn--icon-right no-wrap" x-text="badge.value" @click="onClickBadgeRemoveFilter(badge.type)"></button>
+        <button class="fr-badge fr-badge--sm fr-btn-badge fr-icon-close-circle-line fr-btn--icon-right no-wrap" x-text="badge.value" @click="onClickBadgeRemoveFilter(badge)"></button>
     </template>
 </div>
