@@ -90,6 +90,9 @@ class ProConnectSilentLoginMiddleware:
     dedicated development.
     """
 
+    # right now only runs on the login page so it could be a custom view instead of a middleware
+    # todo check if we want this to run on other pages too
+
     def __init__(self, get_response):
         self.get_response = get_response
 
