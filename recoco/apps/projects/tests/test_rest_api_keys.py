@@ -253,7 +253,9 @@ def test_unknown_owner_email_is_rejected(bot_client, service_account, current_si
 def test_bot_with_permission_on_another_site_cannot_attach_member(
     bot_client, service_account, project
 ):
-    assign_perm("sites.manage_project_members", service_account, baker.make(Site))
+    assign_perm(
+        "sites.manage_project_members_advisors", service_account, baker.make(Site)
+    )
 
     response = bot_client.post(
         reverse("projects-members-advisors-list", args=[project.id]),
@@ -281,7 +283,7 @@ def test_site_admin_cannot_attach_member(api_client, admin_user, project):
 def test_project_of_another_site_is_not_found(
     bot_client, service_account, current_site, make_project
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_members_advisors", service_account, current_site)
     project = make_project(site=baker.make(Site))
 
     response = bot_client.post(
@@ -302,7 +304,7 @@ def test_project_of_another_site_is_not_found(
 def test_bot_attaches_a_collaborator(
     bot_client, service_account, current_site, project
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_members_advisors", service_account, current_site)
     jane = baker.make(auth_models.User, email="jane@example.com")
     jane.profile.sites.add(current_site)
 
@@ -329,7 +331,7 @@ def test_bot_attaches_a_collaborator(
 def test_bot_attaches_an_advisor(
     bot_client, service_account, current_site, project, staff_user
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_members_advisors", service_account, current_site)
     staff_user.email = "john@example.com"
     staff_user.save()
 
@@ -354,7 +356,7 @@ def test_bot_attaches_an_advisor(
 def test_observer_role_is_rejected(
     bot_client, service_account, current_site, project, staff_user
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_members_advisors", service_account, current_site)
     staff_user.email = "john@example.com"
     staff_user.save()
 
@@ -373,7 +375,7 @@ def test_observer_role_is_rejected(
 def test_attaching_again_writes_no_new_history(
     bot_client, service_account, current_site, project
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_members_advisors", service_account, current_site)
     jane = baker.make(auth_models.User, email="jane@example.com")
     jane.profile.sites.add(current_site)
     url = reverse("projects-members-advisors-list", args=[project.id])
@@ -393,7 +395,7 @@ def test_attaching_again_writes_no_new_history(
 def test_unknown_member_email_is_rejected(
     bot_client, service_account, current_site, project
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_members_advisors", service_account, current_site)
 
     response = bot_client.post(
         reverse("projects-members-advisors-list", args=[project.id]),
@@ -433,7 +435,7 @@ def make_member(current_site):
 @pytest.fixture
 def manager_client(bot_client, service_account, current_site):
     """A bot client allowed to manage the members of the projects of the site"""
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_members_advisors", service_account, current_site)
     return bot_client
 
 
@@ -495,7 +497,9 @@ def test_bot_without_permission_cannot_manage_members(
 def test_bot_with_permission_on_another_site_cannot_manage_members(
     bot_client, service_account, project, make_member, call
 ):
-    assign_perm("sites.manage_project_members", service_account, baker.make(Site))
+    assign_perm(
+        "sites.manage_project_members_advisors", service_account, baker.make(Site)
+    )
     owner = make_member(project, is_owner=True)
     collaborator = make_member(project)
 

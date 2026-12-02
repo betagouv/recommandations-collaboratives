@@ -94,9 +94,11 @@ class CanCreateProjects(permissions.BasePermission):
         return has_perm(request.user, "sites.create_projects", request.site)
 
 
-class CanManageProjectMembers(permissions.BasePermission):
+class CanManageProjectMembersAndAdvisors(permissions.BasePermission):
     def has_permission(self, request, view):
-        return has_perm(request.user, "sites.manage_project_members", request.site)
+        return has_perm(
+            request.user, "sites.manage_project_members_advisors", request.site
+        )
 
 
 class ProjectDetail(
@@ -436,13 +438,13 @@ class ProjectMembershipMixin:
     """Give the project of the url to the membership views and serializers
 
     Only bots may manage the members of a project: the caller needs the
-    `sites.manage_project_members` permission on the current site, and must
+    `sites.manage_project_members_advisors` permission on the current site, and must
     authenticate with a service API key. No site group holds the permission,
     it is granted per site to bots.
     """
 
     authentication_classes = WITH_SERVICE_API_KEY
-    permission_classes = [IsServiceAPIKey, CanManageProjectMembers]
+    permission_classes = [IsServiceAPIKey, CanManageProjectMembersAndAdvisors]
 
     project: models.Project
 
@@ -482,7 +484,7 @@ class ProjectMembershipOrAdvisorList(ProjectMembershipMixin, CreateAPIView):
     that the person joined, the first time they get the role.
 
     The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
+    `sites.manage_project_members_advisors` permission on that site, and must
     authenticate with a service API key: only bots may manage the members of a
     project. No site group holds the permission, it is granted per site to
     bots.
@@ -563,7 +565,7 @@ class ProjectMembershipDetail(ProjectMembershipDetailMixin, APIView):
     `400` if they are the owner of the project, who cannot be removed.
 
     The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
+    `sites.manage_project_members_advisors` permission on that site, and must
     authenticate with a service API key: only bots may manage the members of a
     project.
     """
@@ -594,7 +596,7 @@ class ProjectMembershipRoleDetail(ProjectMembershipDetailMixin, APIView):
     project, who cannot stop being a participant.
 
     The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
+    `sites.manage_project_members_advisors` permission on that site, and must
     authenticate with a service API key: only bots may manage the members of a
     project.
     """
@@ -641,7 +643,7 @@ class ProjectOwnerDetail(ProjectMembershipMixin, GenericAPIView):
     nobody being notified. The answer gives back the `email`.
 
     The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
+    `sites.manage_project_members_advisors` permission on that site, and must
     authenticate with a service API key: only bots may manage the members of a
     project.
     """
