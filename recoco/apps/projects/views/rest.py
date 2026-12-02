@@ -171,7 +171,7 @@ class ProjectDetail(
         return Response(write_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class ProjectMembershipCreate(CreateAPIView):
+class ProjectMembershipOrAdvisorCreate(CreateAPIView):
     """Attach a collaborator or an advisor to a project
 
      The person is given by email, in the `email` field, and must already have
