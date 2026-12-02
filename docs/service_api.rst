@@ -87,7 +87,7 @@ Give the bot an object permission on the site:
 
     from guardian.shortcuts import assign_perm
 
-    assign_perm("sites.manage_project_members", bot, site)
+    assign_perm("sites.manage_project_members_advisors", bot, site)
 
 A global permission would apply to every site, so it is refused for bots. The
 key and the permission are both per site: a bot working on two sites needs both
@@ -109,7 +109,7 @@ Declare one permission per action in ``create_site_permissions``, in
 .. code-block:: python
 
     auth_models.Permission.objects.get_or_create(
-        codename="manage_project_members",
+        codename="manage_project_members_advisors",
         name="Can add members to projects for site",
         content_type=site_ct,
     )
@@ -124,7 +124,7 @@ Then write one plain permission class, next to the views:
     class CanManageProjectMembers(permissions.BasePermission):
         def has_permission(self, request, view):
             return has_perm(
-                request.user, "sites.manage_project_members", request.site
+                request.user, "sites.manage_project_members_advisors", request.site
             )
 
 When handling an existing object, always check against ``request.site``. ``has_perm`` trusts the object it is
@@ -299,7 +299,7 @@ test grants one.
         bot_client, service_account, current_site, make_project
     ):
         project = make_project(site=current_site)
-        assign_perm("sites.manage_project_members", service_account, current_site)
+        assign_perm("sites.manage_project_members_advisors", service_account, current_site)
 
         response = bot_client.post(
             reverse("projects-members-create", args=[project.pk]),

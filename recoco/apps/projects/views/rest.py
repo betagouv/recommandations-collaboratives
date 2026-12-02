@@ -87,9 +87,11 @@ class CanCreateProjects(permissions.BasePermission):
         return has_perm(request.user, "sites.create_projects", request.site)
 
 
-class CanManageProjectMembers(permissions.BasePermission):
+class CanManageProjectMembersAndAdvisors(permissions.BasePermission):
     def has_permission(self, request, view):
-        return has_perm(request.user, "sites.manage_project_members", request.site)
+        return has_perm(
+            request.user, "sites.manage_project_members_advisors", request.site
+        )
 
 
 class ProjectDetail(
@@ -192,13 +194,13 @@ class ProjectMembershipOrAdvisorCreate(CreateAPIView):
      get the role.
 
      The project has to be one of the current site, and the caller needs the
-     `sites.manage_project_members` permission on that site, and must
+     `sites.manage_project_members_advisors` permission on that site, and must
      authenticate with a service API key: only bots may attach people this way.
      No site group holds the permission, it is granted per site to bots.
     """
 
     authentication_classes = WITH_SERVICE_API_KEY
-    permission_classes = [IsServiceAPIKey, CanManageProjectMembers]
+    permission_classes = [IsServiceAPIKey, CanManageProjectMembersAndAdvisors]
     serializer_class = ProjectMembershipSerializer
 
     def create(self, request, *args, **kwargs):
