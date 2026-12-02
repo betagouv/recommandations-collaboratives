@@ -6,13 +6,16 @@ from notifications import models as notifications_models
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound
+from rest_framework.generics import CreateAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from recoco.apps.api_keys.authentication import WITH_SERVICE_API_KEY
+from recoco.apps.api_keys.permissions import IsServiceAPIKey
 from recoco.utils import has_perm
 
-from .serializers import SiteSerializer
+from .serializers import SiteSerializer, UserCreationSerializer
 
 
 class CanManageUsers(permissions.BasePermission):
@@ -70,6 +73,18 @@ class SiteViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 @api_view(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
 def api_not_found(request):
     raise NotFound()
+
+
+class UserViewSet(CreateAPIView):
+    """Manage users on a site. Creation-only for now"""
+
+    authentication_classes = WITH_SERVICE_API_KEY
+    permission_classes = [IsServiceAPIKey, CanManageUsers]
+    serializer_class = UserCreationSerializer
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        return {**context, "site": self.request.site}
 
 
 # eof

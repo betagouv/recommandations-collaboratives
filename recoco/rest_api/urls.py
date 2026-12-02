@@ -164,6 +164,7 @@ api_urls = [
         notifications_views.live_unread_notification_list,
         name="notifications-unread-list",
     ),
+    path("users", home_rest.UserViewSet.as_view(), name="users"),
 ]
 
 auth_urls = [
