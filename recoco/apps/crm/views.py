@@ -320,7 +320,7 @@ class SiteConfigurationUpdateView(LoginRequiredMixin, UserPassesTestMixin, Updat
         key = make_template_fragment_key("crisp", [self.request.site])
         cache.delete(key)
 
-        messages.success(self.request, "Les paramètres du portail ont été enregistrés.")
+        messages.success(self.request, "Les paramètres du site ont été enregistrés.")
         return super().form_valid(form)
 
 
