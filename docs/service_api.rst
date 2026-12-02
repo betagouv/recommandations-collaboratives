@@ -125,7 +125,7 @@ Then write one plain permission class, next to the views:
                 request.user, "sites.manage_project_members", request.site
             )
 
-Always check against ``request.site``. ``has_perm`` trusts the object it is
+When handling an existing object, always check against ``request.site``. ``has_perm`` trusts the object it is
 given, and passing an object of another site can wrongly grant access.
 
 2. The view
@@ -233,15 +233,11 @@ Use the two helpers instead of querying ``User`` by email.
 The exception is ``UnavailableAccountException``. It is raised as soon as one of
 the matching accounts cannot be used.
 
-The username and main email are matched regardless of case. Accounts are now
-limited to one address (``ACCOUNT_MAX_EMAIL_ADDRESSES``), but older ones may
-still hold others: those only count once verified, since anyone could add the
-address of someone else to their account.
+The username and main email are matched regardless of case.
 
 .. note::
 
-    The username and main email are trusted as is: "verified" is about those
-    other addresses. Finding an account does not prove that its owner confirmed
+    The username and main email are trusted as is. Finding an account does not prove that its owner confirmed
     the main email.
 
 A new account has a lowercased email, no usable password, and access to the
