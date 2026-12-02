@@ -541,9 +541,11 @@ def test_superuser_cannot_manage_participants(
 def test_participants_of_a_project_of_another_site_are_not_found(
     manager_client, make_project, make_participant, call
 ):
-    project = make_project(site=baker.make(Site))
+    project = make_project()
     owner = make_participant(project, is_owner=True)
     collaborator = make_participant(project)
+    # the project lives on another site once its participants are attached
+    project.project_sites.update(site=baker.make(Site))
 
     response = PARTICIPANT_CALLS[call](manager_client, project, collaborator)
 
@@ -735,7 +737,8 @@ def test_bot_changes_the_owner(manager_client, project, make_participant):
     ).exists()
 
     project.refresh_from_db()
-    assert project.phone == "0102030405"
+    # the phone number is stored normalized
+    assert project.phone == "+33102030405"
 
     # the advisor and both collaborators are notified
     assert (
