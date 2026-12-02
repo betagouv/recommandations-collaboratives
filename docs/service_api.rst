@@ -210,7 +210,7 @@ In ``recoco/rest_api/urls.py``:
     path(
         "projects/<int:project_id>/members/",
         projects_rest.ProjectMemberCreate.as_view(),
-        name="projects-members-create",
+        name="projects-members-advisors-create",
     ),
 
 
@@ -302,7 +302,7 @@ test grants one.
         assign_perm("sites.manage_project_members_advisors", service_account, current_site)
 
         response = bot_client.post(
-            reverse("projects-members-create", args=[project.pk]),
+            reverse("projects-members-advisors-create", args=[project.pk]),
             data={"email": "jane@example.com"},
         )
 

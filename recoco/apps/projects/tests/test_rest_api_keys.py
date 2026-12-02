@@ -254,7 +254,7 @@ def test_bot_with_permission_on_another_site_cannot_attach_member(
     )
 
     response = bot_client.post(
-        reverse("projects-members-create", args=[project.id]),
+        reverse("projects-members-advisors-create", args=[project.id]),
         data={"email": "jane@example.com", "role": "COLLABORATOR"},
     )
 
@@ -267,7 +267,7 @@ def test_site_admin_cannot_attach_member(api_client, admin_user, project):
     api_client.force_authenticate(admin_user)
 
     response = api_client.post(
-        reverse("projects-members-create", args=[project.id]),
+        reverse("projects-members-advisors-create", args=[project.id]),
         data={"email": "jane@example.com", "role": "COLLABORATOR"},
     )
 
@@ -283,7 +283,7 @@ def test_project_of_another_site_is_not_found(
     project = make_project(site=baker.make(Site))
 
     response = bot_client.post(
-        reverse("projects-members-create", args=[project.id]),
+        reverse("projects-members-advisors-create", args=[project.id]),
         data={"email": "jane@example.com", "role": "COLLABORATOR"},
     )
 
@@ -305,7 +305,7 @@ def test_bot_attaches_a_collaborator(
     jane.profile.sites.add(current_site)
 
     response = bot_client.post(
-        reverse("projects-members-create", args=[project.id]),
+        reverse("projects-members-advisors-create", args=[project.id]),
         data={"email": "JANE@example.com", "role": "COLLABORATOR"},
     )
 
@@ -332,7 +332,7 @@ def test_bot_attaches_an_advisor(
     staff_user.save()
 
     response = bot_client.post(
-        reverse("projects-members-create", args=[project.id]),
+        reverse("projects-members-advisors-create", args=[project.id]),
         data={"email": "john@example.com", "role": "SWITCHTENDER"},
     )
 
@@ -357,7 +357,7 @@ def test_observer_role_is_rejected(
     staff_user.save()
 
     response = bot_client.post(
-        reverse("projects-members-create", args=[project.id]),
+        reverse("projects-members-advisors-create", args=[project.id]),
         data={"email": "john@example.com", "role": "OBSERVER"},
     )
 
@@ -374,7 +374,7 @@ def test_attaching_again_writes_no_new_history(
     assign_perm("sites.manage_project_members_advisors", service_account, current_site)
     jane = baker.make(auth_models.User, email="jane@example.com")
     jane.profile.sites.add(current_site)
-    url = reverse("projects-members-create", args=[project.id])
+    url = reverse("projects-members-advisors-create", args=[project.id])
     data = {"email": "jane@example.com", "role": "COLLABORATOR"}
 
     first_response = bot_client.post(url, data=data)
@@ -394,7 +394,7 @@ def test_unknown_member_email_is_rejected(
     assign_perm("sites.manage_project_members_advisors", service_account, current_site)
 
     response = bot_client.post(
-        reverse("projects-members-create", args=[project.id]),
+        reverse("projects-members-advisors-create", args=[project.id]),
         data={"email": "jane@example.com", "role": "COLLABORATOR"},
     )
 
