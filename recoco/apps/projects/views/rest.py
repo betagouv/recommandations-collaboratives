@@ -276,10 +276,16 @@ class ProjectList(ListCreateAPIView):
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsServiceAPIKey(), CanCreateProjects()]
-        # people see the projects they are given access to, bots need the
-        # permission to list the projects of the site
-        return [(permissions.IsAuthenticated & (~IsServiceAPIKey | CanListProjects))()]
+            perm_class = [IsServiceAPIKey, CanCreateProjects]
+        else:
+            common_perm = permissions.IsAuthenticated
+            # people see the projects they are given access to
+            bot_perm = CanListProjects
+            # bots need the permission to list the projects of the site
+            human_perm = ~IsServiceAPIKey
+
+            perm_class = common_perm & (human_perm | bot_perm)
+        return [perm_class()]
 
     def get_serializer_class(self):
         if self.request.method == "POST":
