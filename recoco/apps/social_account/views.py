@@ -71,8 +71,10 @@ def silent_login(request, provider_id):
 
 
 def _silent_login_failed(request):
-    # drop the state stashed by allauth for the aborted login
     state_id = request.GET.get("state")
+
+    # reads data stashed by allauth during oauth login process
+    # careful: uses internal data
     state = statekit.unstash_state(request, state_id) if state_id else None
 
     # allauth already validated `next` before stashing it
