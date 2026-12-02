@@ -14,10 +14,11 @@
         - js_activate: to activate js event
         - x_model: to bind on parent model
         - on_change: event to trigger
+        - extra_classes: css classes
 
 {% endcomment %}
 
-<div class="fr-select-group {% if rounded_version %}fr-select-group--rounded{% endif %} d-flex align-items-center fr-mb-0">
+<div class="fr-select-group {% if rounded_version %}fr-select-group--rounded{% endif %} d-flex align-items-center fr-mb-0 {{ extra_classes }}">
     <label class="fr-label text-nowrap fr-mr-1w" for="{{ queryparam }}-filter">
         {{ label }} :
     </label>
