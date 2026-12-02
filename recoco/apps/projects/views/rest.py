@@ -186,7 +186,7 @@ class ProjectMembershipCreate(CreateAPIView):
     role, and a `200` when they already held it on this project, which is then
     a no-op.
 
-    No account is ever created: an unknown email, or the one of an account of
+   An unknown email, or the one of an account of
     another site, of a disabled account or of a bot, is rejected with a `400`.
     The project history records that the person joined, the first time they
     get the role.
