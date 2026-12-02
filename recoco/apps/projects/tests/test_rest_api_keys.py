@@ -1,11 +1,11 @@
 """
 Project endpoints that bots reach with a service API key: listing projects,
 creating a project that skips moderation, deleting a project, and managing the
-members of a project (attaching them, listing them, removing them or their
+participants of a project (attaching them, listing them, removing them or their
 roles, changing the owner).
 
 A bot lists projects with the permission to list those of the site. Only bots
-may create projects and manage their members, with a service API key and a
+may create projects and manage their participants, with a service API key and a
 permission granted on the site: not staff, site admins (who hold every site
 permission) or superusers.
 """
@@ -251,13 +251,13 @@ def test_unknown_owner_email_is_rejected(bot_client, service_account, current_si
 
 
 @pytest.mark.django_db
-def test_bot_with_permission_on_another_site_cannot_attach_member(
+def test_bot_with_permission_on_another_site_cannot_attach_participant(
     bot_client, service_account, project
 ):
-    assign_perm("sites.manage_project_members", service_account, baker.make(Site))
+    assign_perm("sites.manage_project_participants", service_account, baker.make(Site))
 
     response = bot_client.post(
-        reverse("projects-members-advisors-list", args=[project.id]),
+        reverse("projects-participants-list", args=[project.id]),
         data={"email": "jane@example.com", "role": "COLLABORATOR"},
     )
 
@@ -266,11 +266,11 @@ def test_bot_with_permission_on_another_site_cannot_attach_member(
 
 
 @pytest.mark.django_db
-def test_site_admin_cannot_attach_member(api_client, admin_user, project):
+def test_site_admin_cannot_attach_participant(api_client, admin_user, project):
     api_client.force_authenticate(admin_user)
 
     response = api_client.post(
-        reverse("projects-members-advisors-list", args=[project.id]),
+        reverse("projects-participants-list", args=[project.id]),
         data={"email": "jane@example.com", "role": "COLLABORATOR"},
     )
 
@@ -282,11 +282,11 @@ def test_site_admin_cannot_attach_member(api_client, admin_user, project):
 def test_project_of_another_site_is_not_found(
     bot_client, service_account, current_site, make_project
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_participants", service_account, current_site)
     project = make_project(site=baker.make(Site))
 
     response = bot_client.post(
-        reverse("projects-members-advisors-list", args=[project.id]),
+        reverse("projects-participants-list", args=[project.id]),
         data={"email": "jane@example.com", "role": "COLLABORATOR"},
     )
 
@@ -303,12 +303,12 @@ def test_project_of_another_site_is_not_found(
 def test_bot_attaches_a_collaborator(
     bot_client, service_account, current_site, project
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_participants", service_account, current_site)
     jane = baker.make(auth_models.User, email="jane@example.com")
     jane.profile.sites.add(current_site)
 
     response = bot_client.post(
-        reverse("projects-members-advisors-list", args=[project.id]),
+        reverse("projects-participants-list", args=[project.id]),
         data={"email": "JANE@example.com", "role": "COLLABORATOR"},
     )
 
@@ -330,12 +330,12 @@ def test_bot_attaches_a_collaborator(
 def test_bot_attaches_an_advisor(
     bot_client, service_account, current_site, project, staff_user
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_participants", service_account, current_site)
     staff_user.email = "john@example.com"
     staff_user.save()
 
     response = bot_client.post(
-        reverse("projects-members-advisors-list", args=[project.id]),
+        reverse("projects-participants-list", args=[project.id]),
         data={"email": "john@example.com", "role": "SWITCHTENDER"},
     )
 
@@ -355,16 +355,15 @@ def test_bot_attaches_an_advisor(
 def test_observer_role_is_rejected(
     bot_client, service_account, current_site, project, staff_user
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_participants", service_account, current_site)
     staff_user.email = "john@example.com"
     staff_user.save()
 
     response = bot_client.post(
-        reverse("projects-members-advisors-list", args=[project.id]),
+        reverse("projects-participants-list", args=[project.id]),
         data={"email": "john@example.com", "role": "OBSERVER"},
     )
 
-    # the observer role is bound to disappear
     assert response.status_code == 400
     assert "role" in response.data
     assert not models.ProjectSwitchtender.objects.filter(project=project).exists()
@@ -374,10 +373,10 @@ def test_observer_role_is_rejected(
 def test_attaching_again_writes_no_new_history(
     bot_client, service_account, current_site, project
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_participants", service_account, current_site)
     jane = baker.make(auth_models.User, email="jane@example.com")
     jane.profile.sites.add(current_site)
-    url = reverse("projects-members-advisors-list", args=[project.id])
+    url = reverse("projects-participants-list", args=[project.id])
     data = {"email": "jane@example.com", "role": "COLLABORATOR"}
 
     first_response = bot_client.post(url, data=data)
@@ -391,13 +390,13 @@ def test_attaching_again_writes_no_new_history(
 
 
 @pytest.mark.django_db
-def test_unknown_member_email_is_rejected(
+def test_unknown_participant_email_is_rejected(
     bot_client, service_account, current_site, project
 ):
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    assign_perm("sites.manage_project_participants", service_account, current_site)
 
     response = bot_client.post(
-        reverse("projects-members-advisors-list", args=[project.id]),
+        reverse("projects-participants-list", args=[project.id]),
         data={"email": "jane@example.com", "role": "COLLABORATOR"},
     )
 
@@ -408,15 +407,15 @@ def test_unknown_member_email_is_rejected(
 
 
 ########################################################################
-# list the members of a project, remove them, change its owner: who may
+# list the participants of a project, remove them, change its owner: who may
 ########################################################################
 
 
 @pytest.fixture
-def make_member(current_site):
+def make_participant(current_site):
     """Return a factory attaching someone to a project with the given role"""
 
-    def _make_member(project, role="COLLABORATOR", email=None, is_owner=False):
+    def _make_participant(project, role="COLLABORATOR", email=None, is_owner=False):
         email = email or f"{uuid.uuid4().hex}@example.com"
         user = baker.make(auth_models.User, username=email, email=email)
         user.profile.sites.add(current_site)
@@ -428,27 +427,25 @@ def make_member(current_site):
 
         return user
 
-    return _make_member
+    return _make_participant
 
 
 @pytest.fixture
 def manager_client(bot_client, service_account, current_site):
-    """A bot client allowed to manage the members of the projects of the site"""
-    assign_perm("sites.manage_project_members", service_account, current_site)
+    """A bot client allowed to manage the participants of the projects of the site"""
+    assign_perm("sites.manage_project_participants", service_account, current_site)
     return bot_client
 
 
 # for each endpoint: how to call it on a project, for the given collaborator
-MEMBERSHIP_CALLS = {
-    "list": lambda c, p, u: c.get(
-        reverse("projects-members-advisors-list", args=[p.id])
-    ),
-    "remove_member": lambda c, p, u: c.delete(
-        reverse("projects-members-advisors-detail", args=[p.id, u.username])
+PARTICIPANT_CALLS = {
+    "list": lambda c, p, u: c.get(reverse("projects-participants-list", args=[p.id])),
+    "remove_participant": lambda c, p, u: c.delete(
+        reverse("projects-participants-detail", args=[p.id, u.username])
     ),
     "remove_role": lambda c, p, u: c.delete(
         reverse(
-            "projects-members-advisors-role-detail",
+            "projects-participants-role-detail",
             args=[p.id, u.username, "COLLABORATOR"],
         )
     ),
@@ -458,7 +455,7 @@ MEMBERSHIP_CALLS = {
 }
 
 
-def assert_membership_unchanged(project, owner, collaborator):
+def assert_participants_unchanged(project, owner, collaborator):
     assert project.owner == owner
     assert models.ProjectMember.objects.filter(
         project=project, member=collaborator
@@ -466,101 +463,108 @@ def assert_membership_unchanged(project, owner, collaborator):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("call", MEMBERSHIP_CALLS.keys())
-def test_anonymous_cannot_manage_members(api_client, project, make_member, call):
-    owner = make_member(project, is_owner=True)
-    collaborator = make_member(project)
+@pytest.mark.parametrize("call", PARTICIPANT_CALLS.keys())
+def test_anonymous_cannot_manage_participants(
+    api_client, project, make_participant, call
+):
+    owner = make_participant(project, is_owner=True)
+    collaborator = make_participant(project)
 
-    response = MEMBERSHIP_CALLS[call](api_client, project, collaborator)
+    response = PARTICIPANT_CALLS[call](api_client, project, collaborator)
 
     assert response.status_code in (401, 403)
-    assert_membership_unchanged(project, owner, collaborator)
+    assert_participants_unchanged(project, owner, collaborator)
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("call", MEMBERSHIP_CALLS.keys())
-def test_bot_without_permission_cannot_manage_members(
-    bot_client, project, make_member, call
+@pytest.mark.parametrize("call", PARTICIPANT_CALLS.keys())
+def test_bot_without_permission_cannot_manage_participants(
+    bot_client, project, make_participant, call
 ):
-    owner = make_member(project, is_owner=True)
-    collaborator = make_member(project)
+    owner = make_participant(project, is_owner=True)
+    collaborator = make_participant(project)
 
-    response = MEMBERSHIP_CALLS[call](bot_client, project, collaborator)
+    response = PARTICIPANT_CALLS[call](bot_client, project, collaborator)
 
     assert response.status_code == 403
-    assert_membership_unchanged(project, owner, collaborator)
+    assert_participants_unchanged(project, owner, collaborator)
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("call", MEMBERSHIP_CALLS.keys())
-def test_bot_with_permission_on_another_site_cannot_manage_members(
-    bot_client, service_account, project, make_member, call
+@pytest.mark.parametrize("call", PARTICIPANT_CALLS.keys())
+def test_bot_with_permission_on_another_site_cannot_manage_participants(
+    bot_client, service_account, project, make_participant, call
 ):
-    assign_perm("sites.manage_project_members", service_account, baker.make(Site))
-    owner = make_member(project, is_owner=True)
-    collaborator = make_member(project)
+    assign_perm("sites.manage_project_participants", service_account, baker.make(Site))
+    owner = make_participant(project, is_owner=True)
+    collaborator = make_participant(project)
 
-    response = MEMBERSHIP_CALLS[call](bot_client, project, collaborator)
+    response = PARTICIPANT_CALLS[call](bot_client, project, collaborator)
 
     assert response.status_code == 403
-    assert_membership_unchanged(project, owner, collaborator)
+    assert_participants_unchanged(project, owner, collaborator)
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("call", MEMBERSHIP_CALLS.keys())
+@pytest.mark.parametrize("call", PARTICIPANT_CALLS.keys())
 @pytest.mark.parametrize("username", ["staff_user", "admin_user"])
-def test_staff_and_admin_cannot_manage_members(
-    request, api_client, project, make_member, call, username
+def test_staff_and_admin_cannot_manage_participants(
+    request, api_client, project, make_participant, call, username
 ):
     api_client.force_authenticate(request.getfixturevalue(username))
-    owner = make_member(project, is_owner=True)
-    collaborator = make_member(project)
+    owner = make_participant(project, is_owner=True)
+    collaborator = make_participant(project)
 
-    response = MEMBERSHIP_CALLS[call](api_client, project, collaborator)
+    response = PARTICIPANT_CALLS[call](api_client, project, collaborator)
 
     assert response.status_code == 403
-    assert_membership_unchanged(project, owner, collaborator)
+    assert_participants_unchanged(project, owner, collaborator)
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("call", MEMBERSHIP_CALLS.keys())
-def test_superuser_cannot_manage_members(api_client, project, make_member, call):
-    api_client.force_authenticate(baker.make(auth_models.User, is_superuser=True))
-    owner = make_member(project, is_owner=True)
-    collaborator = make_member(project)
-
-    response = MEMBERSHIP_CALLS[call](api_client, project, collaborator)
-
-    assert response.status_code == 403
-    assert_membership_unchanged(project, owner, collaborator)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("call", MEMBERSHIP_CALLS.keys())
-def test_members_of_a_project_of_another_site_are_not_found(
-    manager_client, make_project, make_member, call
+@pytest.mark.parametrize("call", PARTICIPANT_CALLS.keys())
+def test_superuser_cannot_manage_participants(
+    api_client, project, make_participant, call
 ):
-    project = make_project(site=baker.make(Site))
-    owner = make_member(project, is_owner=True)
-    collaborator = make_member(project)
+    api_client.force_authenticate(baker.make(auth_models.User, is_superuser=True))
+    owner = make_participant(project, is_owner=True)
+    collaborator = make_participant(project)
 
-    response = MEMBERSHIP_CALLS[call](manager_client, project, collaborator)
+    response = PARTICIPANT_CALLS[call](api_client, project, collaborator)
+
+    assert response.status_code == 403
+    assert_participants_unchanged(project, owner, collaborator)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("call", PARTICIPANT_CALLS.keys())
+def test_participants_of_a_project_of_another_site_are_not_found(
+    manager_client, make_project, make_participant, call
+):
+    project = make_project()
+    owner = make_participant(project, is_owner=True)
+    collaborator = make_participant(project)
+    # the project lives on another site once its participants are attached
+    project.project_sites.update(site=baker.make(Site))
+
+    response = PARTICIPANT_CALLS[call](manager_client, project, collaborator)
 
     assert response.status_code == 404
-    assert_membership_unchanged(project, owner, collaborator)
+    assert_participants_unchanged(project, owner, collaborator)
 
 
 ########################################################################
-# list the members of a project, and remove them or their roles
+# list the participants of a project, and remove them or their roles
 ########################################################################
 
 
 @pytest.mark.django_db
-def test_bot_lists_the_members(current_site, manager_client, project, make_member):
-    owner = make_member(project, email="owner@example.com", is_owner=True)
-    collaborator = make_member(project, email="jane@example.com")
-    advisor = make_member(project, "SWITCHTENDER", email="john@example.com")
-    observer = make_member(project, "OBSERVER", email="jim@example.com")
+def test_bot_lists_the_participants(
+    current_site, manager_client, project, make_participant
+):
+    owner = make_participant(project, email="owner@example.com", is_owner=True)
+    collaborator = make_participant(project, email="jane@example.com")
+    advisor = make_participant(project, "SWITCHTENDER", email="john@example.com")
 
     # someone holding two roles is listed once
     utils.assign_role(collaborator, project, "SWITCHTENDER", current_site)
@@ -570,7 +574,7 @@ def test_bot_lists_the_members(current_site, manager_client, project, make_membe
     utils.assign_advisor(baker.make(auth_models.User), project, site=other_site)
 
     response = manager_client.get(
-        reverse("projects-members-advisors-list", args=[project.id])
+        reverse("projects-participants-list", args=[project.id])
     )
 
     assert response.status_code == 200
@@ -582,21 +586,20 @@ def test_bot_lists_the_members(current_site, manager_client, project, make_membe
     assert [(m["email"], m["roles"], m["is_owner"]) for m in response.data] == [
         (owner.email, ["COLLABORATOR"], True),
         (collaborator.email, ["COLLABORATOR", "SWITCHTENDER"], False),
-        (observer.email, ["OBSERVER"], False),
         (advisor.email, ["SWITCHTENDER"], False),
     ]
 
 
 @pytest.mark.django_db
 def test_bot_removes_the_collaborator_role(
-    manager_client, current_site, project, make_member
+    manager_client, current_site, project, make_participant
 ):
-    collaborator = make_member(project, email="jane@example.com")
+    collaborator = make_participant(project, email="jane@example.com")
     utils.assign_role(collaborator, project, "SWITCHTENDER", current_site)
 
     # the email of the url is case insensitive
     url = reverse(
-        "projects-members-advisors-role-detail",
+        "projects-participants-role-detail",
         args=[project.id, "JANE@example.com", "COLLABORATOR"],
     )
     response = manager_client.delete(url)
@@ -609,34 +612,14 @@ def test_bot_removes_the_collaborator_role(
 
 
 @pytest.mark.django_db
-def test_bot_removes_the_observer_role(
-    manager_client, current_site, project, make_member
+def test_role_not_held_is_not_found(
+    manager_client, current_site, project, make_participant
 ):
-    collaborator = make_member(project)
-    utils.assign_role(collaborator, project, "OBSERVER", current_site)
-
-    url = reverse(
-        "projects-members-advisors-role-detail",
-        args=[project.id, collaborator.username, "OBSERVER"],
-    )
-    response = manager_client.delete(url)
-
-    assert response.status_code == 204
-
-    assert utils.get_roles(collaborator, project, current_site) == ["COLLABORATOR"]
-    # a permission shared by both roles is kept
-    assert collaborator.has_perm("projects.view_project", project)
-    # a permission of the removed role only is not
-    assert not collaborator.has_perm("projects.use_private_notes", project)
-
-
-@pytest.mark.django_db
-def test_role_not_held_is_not_found(manager_client, current_site, project, make_member):
-    advisor = make_member(project, "SWITCHTENDER")
+    advisor = make_participant(project, "SWITCHTENDER")
 
     for role in ("COLLABORATOR", "OBSERVER", "UNKNOWN"):
         url = reverse(
-            "projects-members-advisors-role-detail",
+            "projects-participants-role-detail",
             args=[project.id, advisor.username, role],
         )
         assert manager_client.delete(url).status_code == 404
@@ -645,18 +628,20 @@ def test_role_not_held_is_not_found(manager_client, current_site, project, make_
 
 
 @pytest.mark.django_db
-def test_bot_removes_a_member(manager_client, current_site, project, make_member):
-    owner = make_member(project, is_owner=True)
-    collaborator = make_member(project)
+def test_bot_removes_a_participant(
+    manager_client, current_site, project, make_participant
+):
+    owner = make_participant(project, is_owner=True)
+    collaborator = make_participant(project)
 
-    # to check they are cleaned up when the member is removed
+    # to check they are cleaned up when the participant is removed
     notify.send(sender=owner, recipient=collaborator, verb="a verb", target=project)
     baker.make(
         models.UserProjectStatus, site=current_site, user=collaborator, project=project
     )
 
     url = reverse(
-        "projects-members-advisors-detail", args=[project.id, collaborator.username]
+        "projects-participants-detail", args=[project.id, collaborator.username]
     )
     response = manager_client.delete(url)
 
@@ -676,17 +661,17 @@ def test_bot_removes_a_member(manager_client, current_site, project, make_member
         user=collaborator, project=project
     ).exists()
 
-    # the other members are kept
+    # the other collaborators are kept
     assert models.ProjectMember.objects.filter(project=project, member=owner).exists()
 
 
 @pytest.mark.django_db
-def test_unknown_member_is_not_found(manager_client, project, make_member):
-    make_member(project)
-    make_member(project, "SWITCHTENDER")
+def test_unknown_participant_is_not_found(manager_client, project, make_participant):
+    make_participant(project)
+    make_participant(project, "SWITCHTENDER")
 
     url = reverse(
-        "projects-members-advisors-detail", args=[project.id, "unknown@example.com"]
+        "projects-participants-detail", args=[project.id, "unknown@example.com"]
     )
 
     assert manager_client.delete(url).status_code == 404
@@ -697,15 +682,15 @@ def test_unknown_member_is_not_found(manager_client, project, make_member):
 
 
 @pytest.mark.django_db
-def test_owner_is_not_removed(manager_client, current_site, project, make_member):
-    owner = make_member(project, is_owner=True)
+def test_owner_is_not_removed(manager_client, current_site, project, make_participant):
+    owner = make_participant(project, is_owner=True)
     utils.assign_role(owner, project, "SWITCHTENDER", current_site)
 
-    url = reverse("projects-members-advisors-detail", args=[project.id, owner.username])
+    url = reverse("projects-participants-detail", args=[project.id, owner.username])
     assert manager_client.delete(url).status_code == 400
 
     url = reverse(
-        "projects-members-advisors-role-detail",
+        "projects-participants-role-detail",
         args=[project.id, owner.username, "COLLABORATOR"],
     )
     assert manager_client.delete(url).status_code == 400
@@ -714,7 +699,7 @@ def test_owner_is_not_removed(manager_client, current_site, project, make_member
 
     # yet the owner can stop being an advisor
     url = reverse(
-        "projects-members-advisors-role-detail",
+        "projects-participants-role-detail",
         args=[project.id, owner.username, "SWITCHTENDER"],
     )
     assert manager_client.delete(url).status_code == 204
@@ -729,10 +714,10 @@ def test_owner_is_not_removed(manager_client, current_site, project, make_member
 
 
 @pytest.mark.django_db
-def test_bot_changes_the_owner(manager_client, project, make_member):
-    former_owner = make_member(project, is_owner=True)
-    collaborator = make_member(project)
-    make_member(project, "SWITCHTENDER")
+def test_bot_changes_the_owner(manager_client, project, make_participant):
+    former_owner = make_participant(project, is_owner=True)
+    collaborator = make_participant(project)
+    make_participant(project, "SWITCHTENDER")
 
     collaborator.profile.phone_no = "0102030405"
     collaborator.profile.save()
@@ -746,15 +731,16 @@ def test_bot_changes_the_owner(manager_client, project, make_member):
 
     assert project.owner == collaborator
 
-    # the former owner remains a participant
+    # the former owner remains a collaborator
     assert models.ProjectMember.objects.filter(
         project=project, member=former_owner, is_owner=False
     ).exists()
 
     project.refresh_from_db()
-    assert project.phone == "0102030405"
+    # the phone number is stored normalized
+    assert project.phone == "+33102030405"
 
-    # the advisor and both members are notified
+    # the advisor and both collaborators are notified
     assert (
         notifications_models.Notification.objects.filter(
             verb=verbs.Project.NEW_OWNER
@@ -764,8 +750,10 @@ def test_bot_changes_the_owner(manager_client, project, make_member):
 
 
 @pytest.mark.django_db
-def test_unknown_email_is_rejected_as_new_owner(manager_client, project, make_member):
-    owner = make_member(project, is_owner=True)
+def test_unknown_email_is_rejected_as_new_owner(
+    manager_client, project, make_participant
+):
+    owner = make_participant(project, is_owner=True)
 
     url = reverse("projects-owner-detail", args=[project.id])
     response = manager_client.put(url, data={"email": "jane@example.com"})
@@ -779,9 +767,9 @@ def test_unknown_email_is_rejected_as_new_owner(manager_client, project, make_me
 
 @pytest.mark.django_db
 def test_owner_account_of_another_site_is_rejected_as_new_owner(
-    current_site, manager_client, project, make_member
+    current_site, manager_client, project, make_participant
 ):
-    owner = make_member(project, is_owner=True)
+    owner = make_participant(project, is_owner=True)
     jane = baker.make(auth_models.User, username="jane@example.com")
     jane.profile.sites.add(baker.make(Site))
 
@@ -795,9 +783,9 @@ def test_owner_account_of_another_site_is_rejected_as_new_owner(
 
 
 @pytest.mark.django_db
-def test_current_owner_is_a_noop(manager_client, project, make_member):
-    owner = make_member(project, is_owner=True)
-    make_member(project)
+def test_current_owner_is_a_noop(manager_client, project, make_participant):
+    owner = make_participant(project, is_owner=True)
+    make_participant(project)
 
     url = reverse("projects-owner-detail", args=[project.id])
     response = manager_client.put(url, data={"email": owner.username})

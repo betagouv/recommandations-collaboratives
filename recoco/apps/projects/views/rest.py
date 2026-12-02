@@ -35,7 +35,6 @@ from recoco import verbs
 from recoco.apps.api_keys.authentication import WITH_SERVICE_API_KEY
 from recoco.apps.api_keys.permissions import IsServiceAPIKey
 from recoco.apps.conversations.permissions import BaseConversationPermission
-from recoco.apps.invites.models import Invite
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.rest_api.filters import (
     TagsFilterbackend,
@@ -67,16 +66,16 @@ from ..serializers import (
     NewProjectSerializer,
     ProjectForListSerializer,
     ProjectLocationSerializer,
-    ProjectMemberSerializer,
-    ProjectMembershipSerializer,
     ProjectOwnerSerializer,
+    ProjectParticipantRoleSerializer,
+    ProjectParticipantSerializer,
     ProjectSiteSerializer,
     TopicSerializer,
     UserProjectSerializer,
     UserProjectStatusForListSerializer,
     UserProjectStatusSerializer,
 )
-from ..utils import delete_project, get_roles, remove_member, remove_role
+from ..utils import delete_project, get_roles, remove_participant, remove_role
 
 ########################################################################
 # Project API
@@ -98,9 +97,9 @@ class CanDeleteProjects(permissions.BasePermission):
         return has_perm(request.user, "sites.delete_projects", request.site)
 
 
-class CanManageProjectMembers(permissions.BasePermission):
+class CanManageProjectParticipants(permissions.BasePermission):
     def has_permission(self, request, view):
-        return has_perm(request.user, "sites.manage_project_members", request.site)
+        return has_perm(request.user, "sites.manage_project_participants", request.site)
 
 
 class ProjectDetail(
@@ -458,17 +457,17 @@ class ProjectListCreate(ListCreateAPIView):
             p.notifications["has_collaborator_activity"] = active
 
 
-class ProjectMembershipMixin:
-    """Give the project of the url to the membership views and serializers
+class ProjectParticipantsMixin:
+    """Give the project of the url to the participant views and serializers
 
-    Only bots may manage the members of a project: the caller needs the
-    `sites.manage_project_members` permission on the current site, and must
+    Only bots may manage the participants of a project: the caller needs the
+    `sites.manage_project_participants` permission on the current site, and must
     authenticate with a service API key. No site group holds the permission,
     it is granted per site to bots.
     """
 
     authentication_classes = WITH_SERVICE_API_KEY
-    permission_classes = [IsServiceAPIKey, CanManageProjectMembers]
+    permission_classes = [IsServiceAPIKey, CanManageProjectParticipants]
 
     project: models.Project
 
@@ -480,22 +479,21 @@ class ProjectMembershipMixin:
         )
 
 
-class ProjectMembershipOrAdvisorList(ProjectMembershipMixin, CreateAPIView):
-    """List the collaborators and advisors of a project, or attach one
+class ProjectParticipantList(ProjectParticipantsMixin, CreateAPIView):
+    """List the participants of a project, collaborators and advisors, or attach one
 
-    `GET` lists the people attached to the project, each one once, with an
+    `GET` lists the participants to the project, each one once, with an
     `email`, the `roles` they hold on the project, and an `is_owner` flag,
     true only for the owner of the project.
     The owner comes first, the others being ordered by username. Someone can
-    be both participant and advisor, or participant and observer, but not both
-    advisor and observer. Only the advisors and observers of the current site
-    are listed.
+    be both collaborator and advisor. Only the advisors of the current site are
+    listed.
 
     `POST` attaches someone to the project. The person is given by email, in
     the `email` field, and must already have an account on the current site.
     The `role` field says how it is attached to the project:
 
-    - `COLLABORATOR`: a participant, member of the project team;
+    - `COLLABORATOR`: a collaborator, member of the project team;
     - `SWITCHTENDER`: an advisor, who follows the project for the site.
 
     The attachment is immediate: unlike an invitation, no email is sent and
@@ -508,16 +506,16 @@ class ProjectMembershipOrAdvisorList(ProjectMembershipMixin, CreateAPIView):
     that the person joined, the first time they get the role.
 
     The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
-    authenticate with a service API key: only bots may manage the members of a
-    project. No site group holds the permission, it is granted per site to
+    `sites.manage_project_participants` permission on that site, and must
+    authenticate with a service API key: only bots may manage the participants of
+    a project. No site group holds the permission, it is granted per site to
     bots.
     """
 
     def get_serializer_class(self):
         if self.request.method == "GET":
-            return ProjectMemberSerializer
-        return ProjectMembershipSerializer
+            return ProjectParticipantSerializer
+        return ProjectParticipantRoleSerializer
 
     def create(self, request, *args, **kwargs):
         response = super().create(request, *args, **kwargs)
@@ -530,12 +528,12 @@ class ProjectMembershipOrAdvisorList(ProjectMembershipMixin, CreateAPIView):
         serializer.save(project=self.project)
         self.created = serializer.created
 
-    @extend_schema(responses=ProjectMemberSerializer(many=True))
+    @extend_schema(responses=ProjectParticipantSerializer(many=True))
     def get(self, request, *args, **kwargs):
-        members = {}
+        participants = {}
 
         for membership in self.project.projectmember_set.select_related("member"):
-            members[membership.member] = {
+            participants[membership.member] = {
                 "user": membership.member,
                 "roles": ["COLLABORATOR"],
                 "is_owner": membership.is_owner,
@@ -545,26 +543,25 @@ class ProjectMembershipOrAdvisorList(ProjectMembershipMixin, CreateAPIView):
             "switchtender"
         )
         for switchtending in switchtendings:
-            member = members.setdefault(
+            participant = participants.setdefault(
                 switchtending.switchtender,
                 {"user": switchtending.switchtender, "roles": [], "is_owner": False},
             )
-            member["roles"].append(
-                "OBSERVER" if switchtending.is_observer else "SWITCHTENDER"
-            )
+            participant["roles"].append("SWITCHTENDER")
 
-        members = sorted(
-            members.values(), key=lambda m: (not m["is_owner"], m["user"].username)
+        participants = sorted(
+            participants.values(),
+            key=lambda p: (not p["is_owner"], p["user"].username),
         )
 
-        serializer = self.get_serializer(members, many=True)
+        serializer = self.get_serializer(participants, many=True)
         return Response(serializer.data)
 
 
-class ProjectMembershipDetailMixin(ProjectMembershipMixin):
-    """Give the member of the url, along with the roles they hold"""
+class ProjectParticipantDetailMixin(ProjectParticipantsMixin):
+    """Give the participant of the url, along with the roles they hold"""
 
-    def get_member(self) -> tuple[User, list[str]]:
+    def get_participant(self) -> tuple[User, list[str]]:
         user = get_object_or_404(User, username=self.kwargs["email"].lower())
 
         roles = get_roles(user, self.project, self.request.site)
@@ -579,50 +576,50 @@ class ProjectMembershipDetailMixin(ProjectMembershipMixin):
         ).exists()
 
 
-class ProjectMembershipDetail(ProjectMembershipDetailMixin, APIView):
-    """Remove a member from a project, whatever their roles
+class ProjectParticipantDetail(ProjectParticipantDetailMixin, APIView):
+    """Remove a participant from a project, whatever their roles
 
-    The member is given by email, in the url. Their notifications about the
+    The participant is given by email, in the url. Their notifications about the
     project are deleted too.
 
-    A `404` is answered if the person is not a member of the project, and a
+    A `404` is answered if the person is not a participant of the project, and a
     `400` if they are the owner of the project, who cannot be removed.
 
     The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
-    authenticate with a service API key: only bots may manage the members of a
-    project.
+    `sites.manage_project_participants` permission on that site, and must
+    authenticate with a service API key: only bots may manage the participants of
+    a project.
     """
 
     @extend_schema(responses={204: None})
     def delete(self, request, *args, **kwargs):
-        user, _ = self.get_member()
+        user, _ = self.get_participant()
 
         if self.is_owner(user):
             raise ValidationError(
                 {"email": "The owner of a project cannot be removed."}
             )
 
-        remove_member(user, self.project, request.site)
+        remove_participant(user, self.project, request.site)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class ProjectMembershipRoleDetail(ProjectMembershipDetailMixin, APIView):
-    """Remove one role of a member of a project, keeping the others
+class ProjectParticipantRoleDetail(ProjectParticipantDetailMixin, APIView):
+    """Remove one role of a participant of a project, keeping the others
 
-    The member is given by email, and the role by its value, in the url, with
+    The participant is given by email, and the role by its value, in the url, with
     the same values as for attaching someone to the project. Their
     notifications about the project are deleted too.
 
     A `404` is answered if the person does not hold the role on the project,
     and a `400` if the role is `COLLABORATOR` and they are the owner of the
-    project, who cannot stop being a participant.
+    project, who cannot stop being a collaborator.
 
     The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
-    authenticate with a service API key: only bots may manage the members of a
-    project.
+    `sites.manage_project_participants` permission on that site, and must
+    authenticate with a service API key: only bots may manage the participants of
+    a project.
     """
 
     @extend_schema(
@@ -630,13 +627,13 @@ class ProjectMembershipRoleDetail(ProjectMembershipDetailMixin, APIView):
             OpenApiParameter(
                 "role",
                 location=OpenApiParameter.PATH,
-                enum=[role for role, _ in Invite.INVITE_ROLES],
+                enum=["COLLABORATOR", "SWITCHTENDER"],
             )
         ],
         responses={204: None},
     )
     def delete(self, request, *args, **kwargs):
-        user, roles = self.get_member()
+        user, roles = self.get_participant()
 
         role = self.kwargs["role"]
         if role not in roles:
@@ -644,7 +641,7 @@ class ProjectMembershipRoleDetail(ProjectMembershipDetailMixin, APIView):
 
         if role == "COLLABORATOR" and self.is_owner(user):
             raise ValidationError(
-                {"role": "The owner of a project cannot stop being a participant."}
+                {"role": "The owner of a project cannot stop being a collaborator."}
             )
 
         remove_role(user, self.project, role, request.site)
@@ -652,7 +649,7 @@ class ProjectMembershipRoleDetail(ProjectMembershipDetailMixin, APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class ProjectOwnerDetail(ProjectMembershipMixin, GenericAPIView):
+class ProjectOwnerDetail(ProjectParticipantsMixin, GenericAPIView):
     """Change the owner of a project
 
     `PUT` makes the person given by email, in the `email` field, the owner of
@@ -660,16 +657,16 @@ class ProjectOwnerDetail(ProjectMembershipMixin, GenericAPIView):
     the current site: an unknown email, or the one of an account of another
     site, of a disabled account or of a bot, is rejected with a `400`.
 
-    The person is made a participant of the project if they are not one yet,
-    and the former owner remains a participant. The project phone number is
-    replaced by the one of the new owner, and the advisors and members of the
-    project are notified of the change. Giving the current owner is a no-op,
+    The person is made a collaborator of the project if they are not one yet,
+    and the former owner remains a collaborator. The project phone number is
+    replaced by the one of the new owner, and the advisors and collaborators of
+    the project are notified of the change. Giving the current owner is a no-op,
     nobody being notified. The answer gives back the `email`.
 
     The project has to be one of the current site, and the caller needs the
-    `sites.manage_project_members` permission on that site, and must
-    authenticate with a service API key: only bots may manage the members of a
-    project.
+    `sites.manage_project_participants` permission on that site, and must
+    authenticate with a service API key: only bots may manage the participants of
+    a project.
     """
 
     serializer_class = ProjectOwnerSerializer

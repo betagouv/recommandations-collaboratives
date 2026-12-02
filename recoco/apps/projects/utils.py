@@ -252,7 +252,7 @@ def remove_advisor(user, project, site):
 
 
 @transaction.atomic
-def remove_member(user, project, site):
+def remove_participant(user, project, site):
     """Remove someone from a project, whatever its roles on the given site"""
     remove_collaborator(user, project)
     remove_advisor(user, project, site)
@@ -267,8 +267,6 @@ def assign_role(user, project, role, site):
         return assign_collaborator(user, project)
     elif role == "SWITCHTENDER":
         return assign_advisor(user, project, site=site)
-    elif role == "OBSERVER":
-        return assign_observer(user, project, site=site)
     else:
         raise ValueError(f"Unhandled invite role '{role}'")
 
@@ -280,11 +278,8 @@ def get_roles(user, project, site):
     if project.projectmember_set.filter(member=user).exists():
         roles.append("COLLABORATOR")
 
-    switchtending = project.switchtender_sites.filter(
-        site=site, switchtender=user
-    ).first()
-    if switchtending:
-        roles.append("OBSERVER" if switchtending.is_observer else "SWITCHTENDER")
+    if project.switchtender_sites.filter(site=site, switchtender=user).exists():
+        roles.append("SWITCHTENDER")
 
     return roles
 
@@ -298,7 +293,7 @@ def remove_role(user, project, role, site):
     """
     if role == "COLLABORATOR":
         remove_collaborator(user, project)
-    elif role in ("SWITCHTENDER", "OBSERVER"):
+    elif role == "SWITCHTENDER":
         remove_advisor(user, project, site)
     else:
         raise ValueError(f"Unhandled invite role '{role}'")

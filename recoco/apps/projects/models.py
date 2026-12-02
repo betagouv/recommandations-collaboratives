@@ -131,8 +131,8 @@ def create_site_permissions(sender, **kwargs):
     )
 
     auth_models.Permission.objects.get_or_create(
-        codename="manage_project_members",
-        name="Can attach members and advisors to projects for site",
+        codename="manage_project_participants",
+        name="Can manage the participants of projects for site",
         content_type=site_ct,
     )
 

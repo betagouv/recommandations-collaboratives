@@ -15,7 +15,6 @@ from recoco.apps.home.utils import (
     UnavailableAccountException,
     get_verified_human_for_site,
 )
-from recoco.apps.invites.models import Invite
 from recoco.apps.tasks import models as task_models
 from recoco.rest_api.serializers import BaseSerializerMixin
 from recoco.utils import get_group_for_site
@@ -369,21 +368,20 @@ class NewProjectSerializer(ProjectSerializer):
         return project
 
 
-class ProjectMemberSerializer(serializers.Serializer):
+class ProjectParticipantSerializer(serializers.Serializer):
     """Someone attached to a project, with the invite roles they hold on it"""
 
     email = serializers.EmailField(source="user.email")
     roles = serializers.ListField(
-        child=serializers.ChoiceField(choices=Invite.INVITE_ROLES)
+        child=serializers.ChoiceField(choices=["COLLABORATOR", "SWITCHTENDER"])
     )
     is_owner = serializers.BooleanField()
 
 
-class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
+class ProjectParticipantRoleSerializer(BaseSerializerMixin, serializers.Serializer):
     """Attach someone, given by email, to a project with the given role"""
 
-    # verb of the history entry for each role, as the invitation writes it.
-    # The observer role is bound to disappear, so it cannot be given here.
+    # verb of the history entry for each role, as the invitation writes it
     JOINED_VERBS = {
         "COLLABORATOR": verbs.Project.JOINED_BY_INVITATION,
         "SWITCHTENDER": verbs.Project.BECAME_ADVISOR,
