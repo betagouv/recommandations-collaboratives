@@ -6,6 +6,7 @@ from rest_framework.fields import SerializerMethodField
 from taggit.serializers import TagListSerializerField, TaggitSerializer
 
 from recoco import verbs
+from recoco.apps.conversations import models as conversation_models
 from recoco.apps.geomatics.serializers import CommuneSerializer
 from recoco.apps.home.serializers import UserSerializer
 from recoco.apps.tasks import models as task_models
@@ -116,7 +117,7 @@ class ProjectSerializer(
     public_message_count = serializers.SerializerMethodField()
 
     def get_public_message_count(self, obj):
-        return Note.on_site.public().filter(project=obj).count()
+        return conversation_models.Message.not_deleted.filter(project=obj).count()
 
     private_message_count = serializers.SerializerMethodField()
 
