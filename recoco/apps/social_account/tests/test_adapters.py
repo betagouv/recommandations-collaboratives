@@ -18,7 +18,7 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 from model_bakery import baker
 
-from .adapters import SocialAccountAdapter
+from recoco.apps.social_account.adapters import SocialAccountAdapter
 
 EMAIL = "agent@collectivite.fr"
 TEST_PASSWORD = "FakePassword12%"  # noqa: S105
