@@ -16,6 +16,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     searchDepartment: [],
     searchStatus: [],
     pluginFilters: {},
+    ordering:""
   },
   searchText: '',
   pagination: {
@@ -102,16 +103,18 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     if (!event.detail) return;
 
     this.backendSearch.searchDepartment = [...event.detail];
-    const projects = await this.handleProjectSearch();
-    this.updateProjectListAndPagination(projects);
+    this.onSearch()
   },
 
   async saveSelectedStatus(event) {
     if (!event.detail) return;
 
     this.backendSearch.searchStatus = [...event.detail];
-    const projects = await this.handleProjectSearch();
-    this.updateProjectListAndPagination(projects);
+    this.onSearch()
+  },
+  async saveSelectedOrder(event) {
+    this.backendSearch.ordering = event;
+    this.onSearch()
   },
 
   async onSearch() {
@@ -127,6 +130,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
         search: this.backendSearch.searchText,
         departments: this.backendSearch.searchDepartment,
         status: this.backendSearch.searchStatus,
+
       });
     } catch (error) {
       this.$store.app.displayToastMessage({
@@ -180,6 +184,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
           departments: this.backendSearch.searchDepartment,
           status: this.backendSearch.searchStatus,
           extraParams: this.backendSearch.pluginFilters,
+          ordering: this.backendSearch.ordering
         })
       );
       return response.data;

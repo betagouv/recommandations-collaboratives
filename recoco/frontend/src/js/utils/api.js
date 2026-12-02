@@ -55,6 +55,7 @@ export function projectsUrl({
     'REJECTED',
   ],
   extraParams = {},
+  ordering = ''
 } = {}) {
   // if search with tags, make a different url
   let url;
@@ -66,6 +67,7 @@ export function projectsUrl({
     limit,
     offset,
     page,
+    ordering,
   });
 
   Object.entries(extraParams).forEach(([key, value]) => {
