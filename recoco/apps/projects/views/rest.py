@@ -26,7 +26,6 @@ from rest_framework.generics import (
     CreateAPIView,
     GenericAPIView,
     ListCreateAPIView,
-    RetrieveAPIView,
 )
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -105,16 +104,38 @@ class CanManageProjectMembers(permissions.BasePermission):
 
 
 class ProjectDetail(
-    RetrieveAPIView
+    GenericAPIView
 ):  # NB : interfaces are not completely respected due to legacy, cf #2077
-    """Retrieve a project"""
+    """Retrieve, update or delete a project
 
-    permission_classes = [permissions.IsAuthenticated]
+    `GET` and `PATCH` are for people only, a service API key being refused.
+
+    `DELETE` marks the project as deleted (a soft delete): nothing is removed
+    from the database, as when it is deleted from the site administration. A
+    project already deleted is not found, so its deletion date is kept. The
+    caller needs the `sites.delete_projects` permission on the current site,
+    and must authenticate with a service API key: only bots may delete
+    projects this way, not even staff, site admins or superusers, who delete
+    them from the site administration.
+    """
+
+    authentication_classes = WITH_SERVICE_API_KEY
     serializer_class = UserProjectSerializer
     # todo filter should not be necessary after cleaning recoco_sync 2122
     filter_backends = [DefaultNoDeletedFilter]
 
-    def get_object(self, pk):
+    def get_permissions(self):
+        if self.request.method == "DELETE":
+            perm_class = IsServiceAPIKey & CanDeleteProjects
+        else:
+            common_perm = permissions.IsAuthenticated
+            # bots can neither read nor update a project
+            human_perm = ~IsServiceAPIKey
+
+            perm_class = common_perm & human_perm
+        return [perm_class()]
+
+    def get_object(self, project_id):
         try:
             return (
                 (
@@ -134,7 +155,7 @@ class ProjectDetail(
                     )
                 )
                 .with_perf_prefetch("owner")
-                .get(pk=pk)
+                .get(pk=project_id)
             )
         except models.Project.DoesNotExist as exc:
             raise Http404 from exc
@@ -145,8 +166,8 @@ class ProjectDetail(
             "commune__department__region",
         )
 
-    def get(self, request, pk, format=None):
-        p = self.get_object(pk)
+    def get(self, request, project_id, format=None):
+        p = self.get_object(project_id)
         has_perm(request.user, "list_projects", request.site) or has_perm_or_403(
             request.user, "view_project", p
         )
@@ -154,8 +175,8 @@ class ProjectDetail(
         serializer = UserProjectSerializer(p, context=context)
         return Response(serializer.data)
 
-    def patch(self, request, pk, format=None):
-        p = self.get_object(pk)
+    def patch(self, request, project_id, format=None):
+        p = self.get_object(project_id)
 
         # The minimal perm required to allow a PATCH
         has_perm_or_403(request.user, "projects.change_location", p)
@@ -181,6 +202,12 @@ class ProjectDetail(
             #     )
             return Response(UserProjectSerializer(p, context=context).data)
         return Response(write_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, project_id, format=None):
+        project = get_object_or_404(models.Project.on_site, pk=project_id)
+        delete_project(project)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ProjectListCreate(ListCreateAPIView):
@@ -432,33 +459,6 @@ class ProjectListCreate(ListCreateAPIView):
             p.notifications["has_collaborator_activity"] = active
 
 
-########################################################################
-# user project statuses
-########################################################################
-
-
-class ProjectDelete(APIView):
-    """Delete a project of the current site
-
-    The deletion is a soft delete: the project is only marked as deleted, as
-    when it is deleted from the site administration, and nothing is removed
-    from the database. A project already deleted is not found, so its deletion
-    date is kept.
-
-    The caller needs the `sites.delete_projects` permission on the current
-    site, and must authenticate with a service API key.
-    """
-
-    authentication_classes = WITH_SERVICE_API_KEY
-    permission_classes = [IsServiceAPIKey, CanDeleteProjects]
-
-    @extend_schema(request=None, responses={204: None})
-    def delete(self, request, pk, format=None):
-        project = get_object_or_404(models.Project.on_site, pk=pk)
-        delete_project(project)
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
 class ProjectMembershipMixin:
     """Give the project of the url to the membership views and serializers
 
@@ -681,6 +681,11 @@ class ProjectOwnerDetail(ProjectMembershipMixin, GenericAPIView):
         serializer.save(project=self.project)
 
         return Response(serializer.data)
+
+
+########################################################################
+# user project statuses
+########################################################################
 
 
 class UserProjectStatusDetail(APIView):

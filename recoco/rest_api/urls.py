@@ -120,7 +120,7 @@ router.register(
 
 api_urls = [
     path(
-        "projects/<int:pk>/",
+        "projects/<int:project_id>/",
         projects_rest.ProjectDetail.as_view(),
         name="projects-detail",
     ),
@@ -128,11 +128,6 @@ api_urls = [
         "projects/",
         projects_rest.ProjectListCreate.as_view(),
         name="projects-list",
-    ),
-    path(
-        "projects/<int:pk>/delete/",
-        projects_rest.ProjectDelete.as_view(),
-        name="projects-delete",
     ),
     path(
         "projects/<int:project_id>/members-advisors/",

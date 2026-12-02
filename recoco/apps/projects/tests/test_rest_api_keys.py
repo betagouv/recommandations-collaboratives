@@ -814,7 +814,7 @@ def test_current_owner_is_a_noop(manager_client, project, make_member):
 
 
 def delete_project_url(project):
-    return reverse("projects-delete", args=[project.id])
+    return reverse("projects-detail", args=[project.id])
 
 
 @pytest.fixture
@@ -916,9 +916,9 @@ def test_project_of_another_site_is_not_deleted(deleter_client, make_project):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("method", ["get", "post", "put", "patch"])
-def test_only_delete_is_allowed(deleter_client, project, method):
+def test_bot_can_only_delete_project(deleter_client, project, method):
     response = getattr(deleter_client, method)(delete_project_url(project))
 
-    assert response.status_code == 405
+    assert response.status_code == 403
     project.refresh_from_db()
     assert project.deleted is None
