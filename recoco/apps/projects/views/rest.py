@@ -434,7 +434,7 @@ class ProjectListCreate(ListCreateAPIView):
 ########################################################################
 
 
-class ProjectMembershipMixin:
+class ProjectMembersAndAdvisorsMixin:
     """Give the project of the url to the membership views and serializers
 
     Only bots may manage the members of a project: the caller needs the
@@ -456,7 +456,7 @@ class ProjectMembershipMixin:
         )
 
 
-class ProjectMembershipOrAdvisorList(ProjectMembershipMixin, CreateAPIView):
+class ProjectMembershipOrAdvisorList(ProjectMembersAndAdvisorsMixin, CreateAPIView):
     """List the collaborators and advisors of a project, or attach one
 
     `GET` lists the people attached to the project, each one once, with an
@@ -537,7 +537,7 @@ class ProjectMembershipOrAdvisorList(ProjectMembershipMixin, CreateAPIView):
         return Response(serializer.data)
 
 
-class ProjectMembershipDetailMixin(ProjectMembershipMixin):
+class ProjectMembersAndAdvisorsDetailMixin(ProjectMembersAndAdvisorsMixin):
     """Give the member of the url, along with the roles they hold"""
 
     def get_member(self) -> tuple[User, list[str]]:
@@ -555,7 +555,7 @@ class ProjectMembershipDetailMixin(ProjectMembershipMixin):
         ).exists()
 
 
-class ProjectMembershipDetail(ProjectMembershipDetailMixin, APIView):
+class ProjectMembershipDetail(ProjectMembersAndAdvisorsDetailMixin, APIView):
     """Remove a member from a project, whatever their roles
 
     The member is given by email, in the url. Their notifications about the
@@ -584,7 +584,7 @@ class ProjectMembershipDetail(ProjectMembershipDetailMixin, APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class ProjectMembershipRoleDetail(ProjectMembershipDetailMixin, APIView):
+class ProjectMembershipRoleDetail(ProjectMembersAndAdvisorsDetailMixin, APIView):
     """Remove one role of a member of a project, keeping the others
 
     The member is given by email, and the role by its value, in the url, with
@@ -628,7 +628,7 @@ class ProjectMembershipRoleDetail(ProjectMembershipDetailMixin, APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class ProjectOwnerDetail(ProjectMembershipMixin, GenericAPIView):
+class ProjectOwnerDetail(ProjectMembersAndAdvisorsMixin, GenericAPIView):
     """Change the owner of a project
 
     `PUT` makes the person given by email, in the `email` field, the owner of
