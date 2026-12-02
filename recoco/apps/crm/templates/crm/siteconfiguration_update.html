@@ -48,7 +48,7 @@
                                     {{ form.main_topic|as_crispy_field:"dsrc_crispy_forms_no_js" }}
                                     <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w fr-mb-3w">Cette thématique permet de compléter des phrases, sur la plateforme ou les emails, qui évoquent le portail et son usage.</span>
                                     {{ form.description|as_crispy_field:"dsrc_crispy_forms_no_js" }}
-                                    <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w">Cette description sera notamment utilisée dans les e-mails d'invitation sur la plateforme.</span>
+                                    <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w">Cette description sera notamment utilisée dans les e-mails d'invitation sur la plateforme, dans les conditions d'utilisation et dans le pied de page du site.</span>
                                 </fieldset>
                             </div>
                         </section>
@@ -89,7 +89,7 @@
                                         {% include "crm/fragments/config/upload_field.html" with field=form.logo_small blue_hint_text="Utilisé sur toutes les pages, en haut à gauche, quand l’utilisateur est connecté." %}
                                     </div>
                                     <div class="fr-col-12 fr-col-md-6 crm-config__logo-cell--separated">
-                                        {% include "crm/fragments/config/upload_field.html" with field=form.logo_large blue_hint_text="Utilisé pour la page d’accueil, et la barre de navigation du site, quand l’utilisateur n’est pas connecté." %}
+                                        {% include "crm/fragments/config/upload_field.html" with field=form.logo_large blue_hint_text="Utilisé dans l'en-tête du site, quand l’utilisateur n’est pas connecté." %}
                                     </div>
                                     <div class="fr-col-12 fr-col-md-6">
                                         {% include "crm/fragments/config/upload_field.html" with field=form.favicon blue_hint_text="Icône utilisée sur l’onglet du navigateur" %}
