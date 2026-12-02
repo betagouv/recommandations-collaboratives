@@ -126,8 +126,13 @@ api_urls = [
     ),
     path(
         "projects/",
-        projects_rest.ProjectList.as_view(),
+        projects_rest.ProjectListCreate.as_view(),
         name="projects-list",
+    ),
+    path(
+        "projects/<int:project_id>/members-advisors/",
+        projects_rest.ProjectMembershipOrAdvisorCreate.as_view(),
+        name="projects-members-advisors-create",
     ),
     # path(
     #     "projects/my_departments",

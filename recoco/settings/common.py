@@ -144,6 +144,7 @@ MIDDLEWARE = [
     "hijack.middleware.HijackUserMiddleware",
     "csp.middleware.CSPMiddleware",
     "recoco.apps.home.middlewares.EmbedMiddleware",
+    "recoco.apps.home.middlewares.ProConnectSilentLoginMiddleware",
     "recoco.apps.home.middlewares.SetEnableSesameCookieMiddleware",
     "recoco.apps.home.middlewares.PreviousActivityMiddleware",
     "wagtail.contrib.redirects.middleware.RedirectMiddleware",
@@ -508,6 +509,9 @@ SPECTACULAR_SETTINGS = {
     "SERVE_AUTHENTICATION": REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"]
     + ["recoco.apps.api_keys.authentication.ServiceAPIKeyAuthentication"],
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
 }
 
 # https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html

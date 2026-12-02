@@ -1,5 +1,7 @@
 import nh3
+from actstream import action
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from notifications import models as notifications_models
 from rest_framework import serializers
 from rest_framework.fields import SerializerMethodField
@@ -7,13 +9,19 @@ from taggit.serializers import TagListSerializerField, TaggitSerializer
 
 from recoco import verbs
 from recoco.apps.conversations import models as conversation_models
+from recoco.apps.geomatics.models import Commune
 from recoco.apps.geomatics.serializers import CommuneSerializer
 from recoco.apps.home.serializers import UserSerializer
+from recoco.apps.home.utils import (
+    UnavailableAccountException,
+    get_verified_human_for_site,
+)
 from recoco.apps.tasks import models as task_models
 from recoco.rest_api.serializers import BaseSerializerMixin
 from recoco.utils import get_group_for_site
 
 from .models import Document, Note, Project, ProjectSite, Topic, UserProjectStatus
+from .utils import assign_advisor, assign_collaborator
 
 
 class TopicSerializer(serializers.HyperlinkedModelSerializer):
@@ -237,6 +245,172 @@ class UserProjectSerializer(ProjectSerializer):
             "unread_private_messages": unread_private_messages.count(),
             "new_recommendations": new_recommendations.count(),
         }
+
+
+# a project created through the API skips moderation, so it cannot start in
+# one of the moderation states
+API_PROJECT_STATES = [
+    (state, label)
+    for state, label in ProjectSite.PROJECTSITE_STATES
+    if state not in ("PRE_DRAFT", "DRAFT", "REJECTED")
+]
+
+
+def validate_and_get_user_for_site(email, site):
+    """Return the user with given email, refusing an unknown or unusable account"""
+    try:
+        return get_verified_human_for_site(email, site)
+    except UnavailableAccountException as exc:
+        raise serializers.ValidationError(
+            "Aucun compte utilisable ici ne correspond à cette adresse."
+        ) from exc
+
+
+class NewProjectSerializer(ProjectSerializer):
+    """Create an already validated project, on the current site"""
+
+    class Meta(ProjectSerializer.Meta):
+        fields = ProjectSerializer.Meta.fields + ["insee", "postcode", "owner_email"]
+        read_only_fields = ProjectSerializer.Meta.read_only_fields + [
+            "created_on",
+            "updated_on",
+            "inactive_since",
+            "is_diagnostic_done",
+        ]
+
+    # the same fields as the onboarding form asks, cf. onboarding.forms
+    insee = serializers.CharField(max_length=5, write_only=True)
+    postcode = serializers.CharField(max_length=5, write_only=True)
+    owner_email = serializers.EmailField(max_length=150, write_only=True)
+
+    # read only on the parent serializer
+    latitude = serializers.FloatField(
+        source="location_y", required=False, min_value=-90, max_value=90
+    )
+    longitude = serializers.FloatField(
+        source="location_x", required=False, min_value=-180, max_value=180
+    )
+
+    description = serializers.CharField(required=True)
+    tags = TagListSerializerField(required=False)
+
+    # read only on the parent serializer, since it belongs to the project site
+    status = serializers.ChoiceField(
+        choices=API_PROJECT_STATES,
+        required=False,
+        default="TO_PROCESS",
+    )
+
+    def validate_owner_email(self, value):
+        # converts email from string to user at this point
+        return validate_and_get_user_for_site(value, self.current_site)
+
+    def validate(self, data):
+        if ("location_y" in data) != ("location_x" in data):
+            raise serializers.ValidationError(
+                "Latitude and longitude must be given together."
+            )
+
+        insee = data["insee"]
+        postcode = data["postcode"]
+
+        # an insee code can have several postcodes, each its own commune
+        commune = Commune.objects.filter(insee=insee, postal=postcode).first()
+        if commune is None:
+            raise serializers.ValidationError(
+                {
+                    "insee": f"No commune found for insee code '{insee}' "
+                    f"and postcode '{postcode}'."
+                }
+            )
+
+        # commune is read only on the parent serializer, it is only writable
+        # here, through the insee code
+        data["commune"] = commune
+
+        return data
+
+    @transaction.atomic
+    def create(self, validated_data):
+        validated_data.pop("insee")
+        validated_data.pop("postcode")
+        owner = validated_data.pop("owner_email")  # validation converted email to user
+        # status is not a field of the project, but of its site
+        status = validated_data.pop("status")
+
+        # the owner is recorded as the submitter, the bot only shows in the
+        # history as the one who validated the project
+        validated_data["submitted_by"] = owner
+
+        project = super().create(validated_data)
+
+        # the project skips moderation, it is created already validated
+        project.project_sites.create(
+            site=self.current_site, status=status, is_origin=True
+        )
+
+        assign_collaborator(owner, project, is_owner=True)
+
+        # keep the project history as the moderation and the invitation would,
+        # but without notifying anyone (no project_* signal is sent)
+        action.send(
+            self.current_user,
+            verb=verbs.Project.VALIDATED_BY,
+            action_object=project,
+            target=project,
+        )
+        action.send(
+            owner,
+            verb=verbs.Project.JOINED_OWNER,
+            action_object=project,
+            target=project,
+        )
+
+        return project
+
+
+class ProjectMembershipSerializer(BaseSerializerMixin, serializers.Serializer):
+    """Attach someone, given by email, to a project with the given role"""
+
+    # verb of the history entry for each role, as the invitation writes it.
+    # The observer role is bound to disappear, so it cannot be given here.
+    JOINED_VERBS = {
+        "COLLABORATOR": verbs.Project.JOINED_BY_INVITATION,
+        "SWITCHTENDER": verbs.Project.BECAME_ADVISOR,
+    }
+
+    email = serializers.EmailField(max_length=150)
+    role = serializers.ChoiceField(choices=["COLLABORATOR", "SWITCHTENDER"])
+
+    def validate_email(self, value):
+        # converts email from string to user at this point
+        return validate_and_get_user_for_site(value, self.current_site)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        user = validated_data["email"]  # validation converted email to user
+        project = validated_data["project"]
+        role = validated_data["role"]
+
+        if role == "COLLABORATOR":
+            joined = assign_collaborator(user, project)
+        elif role == "SWITCHTENDER":
+            joined = assign_advisor(user, project, site=self.current_site)
+
+        # already held the role: the view answers a 200, not a 201
+        self.created = joined
+
+        # history only, no notification (no project_*_joined signal is sent)
+        if joined:
+            action.send(
+                user,
+                verb=self.JOINED_VERBS[role],
+                action_object=project,
+                target=project,
+            )
+
+        # the email was validated into its user, answer with the email given
+        return {**validated_data, "email": self.initial_data["email"]}
 
 
 class ProjectForListSerializer(BaseSerializerMixin):
