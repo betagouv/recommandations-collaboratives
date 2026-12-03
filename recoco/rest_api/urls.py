@@ -131,7 +131,7 @@ router.register(
 
 api_urls = [
     path(
-        "projects/<int:pk>/",
+        "projects/<int:project_id>/",
         projects_rest.ProjectDetail.as_view(),
         name="projects-detail",
     ),
