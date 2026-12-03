@@ -21,7 +21,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
 
-from recoco.apps.addressbook import models as addressbook
+from recoco.apps.addressbook.utils import get_or_create_organization
 from recoco.apps.geomatics import models as geomatics
 from recoco.apps.home.config import (
     EMAIL_CONFIRMATION_FLOW_SESSION_KEY,
@@ -548,7 +548,7 @@ def update_user(
     user.last_name = user.last_name or last_name
     user.save()
 
-    organization = get_organization(site, org_name)
+    organization = get_or_create_organization(site, org_name)
 
     profile = user.profile
     profile.organization = profile.organization or organization
@@ -559,15 +559,6 @@ def update_user(
     profile.sites.add(site)
 
     return user
-
-
-def get_organization(site: sites.Site, name: str) -> addressbook.Organization:
-    """Return (new) organization with the given name or None"""
-    if not name:
-        return None
-    organization = addressbook.Organization.get_or_create(name)
-    organization.sites.add(site)
-    return organization
 
 
 # eof
