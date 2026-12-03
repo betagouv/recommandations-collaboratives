@@ -3,7 +3,7 @@
 from django.contrib.sites import models as sites_models
 from django.http import Http404
 from notifications import models as notifications_models
-from rest_framework import mixins, permissions, status, viewsets
+from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound
 from rest_framework.generics import CreateAPIView
@@ -13,14 +13,9 @@ from rest_framework.views import APIView
 
 from recoco.apps.api_keys.authentication import WITH_SERVICE_API_KEY
 from recoco.apps.api_keys.permissions import IsServiceAPIKey
-from recoco.utils import has_perm
 
+from .permissions import CanManageUsers
 from .serializers import SiteSerializer, UserCreationSerializer
-
-
-class CanManageUsers(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return has_perm(request.user, "sites.manage_users", request.site)
 
 
 class UserNotificationsMarkOneAsRead(APIView):
