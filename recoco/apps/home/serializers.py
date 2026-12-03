@@ -10,9 +10,9 @@ created: 2022-05-16 17:44:55 CET
 from django.contrib.auth import models as auth_models
 from django.contrib.sites import models as sites_models
 from django.db import transaction
-from django.db.models import Q
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from recoco.apps.addressbook.serializers import NestedOrganizationSerializer
 from recoco.apps.addressbook.utils import get_or_create_organization
@@ -79,19 +79,17 @@ class UserCreationSerializer(serializers.ModelSerializer):
             "organization_position",
         ]
         extra_kwargs = {
-            "email": {"required": True, "allow_blank": False},
+            # might do race conditions but typical django and drf
+            "email": {
+                "required": True,
+                "allow_blank": False,
+                "validators": [
+                    UniqueValidator(queryset=auth_models.User.objects, lookup="iexact")
+                ],
+            },
             "first_name": {"required": True, "allow_blank": False},
             "last_name": {"required": True, "allow_blank": False},
         }
-
-    def validate_email(self, value):
-        if auth_models.User.objects.filter(
-            Q(username__iexact=value) | Q(email__iexact=value)
-        ).exists():
-            raise serializers.ValidationError(
-                "Un utilisateur avec cette adresse email existe déjà."
-            )
-        return value
 
     @transaction.atomic
     def create(self, validated_data):
