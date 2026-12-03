@@ -560,9 +560,7 @@ class ProjectParticipantViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet
         # validate configuration
         if is_owner and not new_is_owner:
             raise ValidationError(
-                {
-                    "is_owner": "Impossible de retirer le statut de référent directement. Il faut assigner un autre référent pour cette opération."
-                }
+                {"is_owner": "Cannot remove owner. You must assign a new one instead."}
             )
 
         if is_owner and "COLLABORATOR" not in new_roles:
