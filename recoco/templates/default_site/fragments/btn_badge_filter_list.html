@@ -10,7 +10,7 @@
         - onClickBadgeRemoveFilter: to remove a badge and update filter
 
 {% endcomment %}
-<div class="d-flex align-items-center gap-1 flex-wrap">
+<div class="d-flex align-items-center gap-2 flex-wrap">
     <template x-for="badge in badges">
         <button class="fr-badge fr-badge--sm fr-btn-badge fr-icon-close-circle-line fr-btn--icon-right no-wrap" x-text="badge.value" @click="onClickBadgeRemoveFilter(badge)"></button>
     </template>
