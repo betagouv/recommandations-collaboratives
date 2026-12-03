@@ -10,7 +10,7 @@ from recoco.apps.addressbook.models import Organization
 
 
 class TestUserViewSet:
-    URL_NAME = "users"
+    URL_NAME = "api-users-list"
 
     def payload(self, **overrides):
         data = {

@@ -6,7 +6,6 @@ from notifications import models as notifications_models
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound
-from rest_framework.generics import CreateAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -70,7 +69,7 @@ def api_not_found(request):
     raise NotFound()
 
 
-class UserViewSet(CreateAPIView):
+class UserViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
     """Manage users on a site. Creation-only for now"""
 
     authentication_classes = WITH_SERVICE_API_KEY

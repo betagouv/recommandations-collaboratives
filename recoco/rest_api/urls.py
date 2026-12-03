@@ -99,6 +99,11 @@ router.register(
     home_rest.SiteViewSet,
     basename="sites",
 )
+router.register(
+    r"users",
+    home_rest.UserViewSet,
+    basename="api-users",
+)
 
 # addressbook
 router.register(
@@ -164,7 +169,6 @@ api_urls = [
         notifications_views.live_unread_notification_list,
         name="notifications-unread-list",
     ),
-    path("users", home_rest.UserViewSet.as_view(), name="users"),
 ]
 
 auth_urls = [
