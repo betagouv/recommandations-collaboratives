@@ -30,7 +30,7 @@
         - unselect-department
 
 {% endcomment %}
-<div class="d-flex align-items-center">
+<div class="h-100 d-flex align-items-center">
     <label class="fr-segmented__legend inline text-nowrap fr-mb-0">{{ label_filter | default:"Filtrer :" }}</label>
     <div class="h-100 input-item position-relative active specific-border-solid1pxE5E5E5"
          x-data="DepartmentsSelector({ listZone: {{ zone_objects|default:'null' }}, selectAll : '{{ select_all | default:'False' }}' == 'True', filterByRegions : '{{ filter_by_regions }}' == 'True' , selectedDepartments: {{ selected_departments|default:'null' }}, userDepartments: {{ user_departments|default:'null' }} })"
