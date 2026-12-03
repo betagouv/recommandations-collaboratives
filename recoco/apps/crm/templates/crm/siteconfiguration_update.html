@@ -27,14 +27,15 @@
                       enctype="multipart/form-data"
                       novalidate
                       class="fr-form crm-config__form"
-                      x-data="{ formChanged: {{ form.errors|yesno:'true,false' }} }"
-                      @input="formChanged = true"
-                      @change="formChanged = true">
+                      x-init="$store.onLeaveAlert.setDirty({{ form.errors|yesno:'true,false' }})"
+                      @input="$store.onLeaveAlert.setDirty(true)"
+                      @change="$store.onLeaveAlert.setDirty(true)"
+                      @submit="$store.onLeaveAlert.setDirty(false)">
                     {% csrf_token %}
-                    <h1 class="fr-h3 fr-mb-1w">Paramètres du portail</h1>
+                    <h1 class="fr-h3 fr-mb-1w">Paramètres du site</h1>
                     <p class="fr-text--sm fr-mb-3w">
                         Vous pouvez ici paramétrer votre portail. Pour plus d'informations,
-                        {# TODO ajout élément d'accessibilité pour le lien #}<a class="fr-link" target="_blank" href="https://reco-co.gitbook.io/reco-co/parametrer-mon-portail">n'hésitez pas à consulter la documentation</a>.
+                        <a class="fr-link" href="https://reco-co.gitbook.io/reco-co/parametrer-mon-portail" target="_blank" rel="noopener external" title="N'hésitez pas à consulter la documentation sur le paramétrage du portail - nouvelle fenêtre">n'hésitez pas à consulter la documentation</a>.
                         <br>
                         Parcourez les différentes rubriques, et une fois vos modifications réalisées,
                         pensez à les enregistrer !
@@ -47,7 +48,7 @@
                                     {{ form.main_topic|as_crispy_field:"dsrc_crispy_forms_no_js" }}
                                     <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w fr-mb-3w">Cette thématique permet de compléter des phrases, sur la plateforme ou les emails, qui évoquent le portail et son usage.</span>
                                     {{ form.description|as_crispy_field:"dsrc_crispy_forms_no_js" }}
-                                    <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w">Cette description sera notamment utilisée dans les e-mails d'invitation sur la plateforme.</span>
+                                    <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w">Cette description sera notamment utilisée dans les e-mails d'invitation sur la plateforme, dans les conditions d'utilisation et dans le pied de page du site.</span>
                                 </fieldset>
                             </div>
                         </section>
@@ -63,7 +64,7 @@
                                     {{ form.sender_name|as_crispy_field:"dsrc_crispy_forms_no_js" }}
                                     <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w fr-mb-3w">Il s'agit du nom du service affiché comme expéditeur des e-mails automatiques générés par le portail.</span>
                                     {{ form.reminder_interval|as_crispy_field:"dsrc_crispy_forms_no_js" }}
-                                    <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w">Il s’agit de l’email de rappel “C”, qui demande des nouvelles du dossier et des recommandations, à la fréquence définie ci-dessus, jusqu’à ce que le dossier soit mis en pause ou toutes les recommandations traitées. Pour plus d'informations, <a class="text-underline" href="https://reco-co.gitbook.io/reco-co/parametrer-mon-portail" target="_blank" rel="noopener external">consulter la documentation.</a></span>
+                                    <span class="fr-icon-info-fill fr-hint-text fr-hint-text-blue fr-pl-1w">Il s’agit de l’email de rappel “C”, qui demande des nouvelles du dossier et des recommandations, à la fréquence définie ci-dessus, jusqu’à ce que le dossier soit mis en pause ou toutes les recommandations traitées. Pour plus d'informations, <a class="text-underline" href="https://reco-co.gitbook.io/reco-co/les-emails-automatiques#les-rappels-au-demandeur" target="_blank" rel="noopener external" title="Consulter la documentation sur les rappels au demandeur - nouvelle fenêtre">consulter la documentation.</a></span>
                                 </fieldset>
                             </div>
                         </section>
@@ -76,7 +77,7 @@
                                      x-cloak>
                                     <span class="fr-icon-info-fill fr-icon--sm" aria-hidden="true"></span>
                                     <p class="fr-mb-0 fr-text--bold">
-                                        Pour plus d'information sur les logos et leurs formats : <a class="fr-link" href="https://reco-co.gitbook.io/reco-co/parametrer-mon-portail" target="_blank" rel="noopener external">consulter la documentation.</a>
+                                        Pour plus d'information sur les logos et leurs formats : <a class="fr-link" href="https://reco-co.gitbook.io/reco-co/parametrer-mon-portail/afficher-mon-logo-dans-les-formats-attendus" target="_blank" rel="noopener external" title="Consulter la documentation sur les logos - nouvelle fenêtre">consulter la documentation.</a>
                                     </p>
                                     <button type="button"
                                             class="fr-btn--close fr-btn"
@@ -88,7 +89,7 @@
                                         {% include "crm/fragments/config/upload_field.html" with field=form.logo_small blue_hint_text="Utilisé sur toutes les pages, en haut à gauche, quand l’utilisateur est connecté." %}
                                     </div>
                                     <div class="fr-col-12 fr-col-md-6 crm-config__logo-cell--separated">
-                                        {% include "crm/fragments/config/upload_field.html" with field=form.logo_large blue_hint_text="Utilisé pour la page d’accueil, et la barre de navigation du site, quand l’utilisateur n’est pas connecté." %}
+                                        {% include "crm/fragments/config/upload_field.html" with field=form.logo_large blue_hint_text="Utilisé dans l'en-tête du site, quand l’utilisateur n’est pas connecté." %}
                                     </div>
                                     <div class="fr-col-12 fr-col-md-6">
                                         {% include "crm/fragments/config/upload_field.html" with field=form.favicon blue_hint_text="Icône utilisée sur l’onglet du navigateur" %}
@@ -113,10 +114,11 @@
                                             Les informations de cette section sont obligatoires pour être en conformité avec le règlement général sur la protection des données (RGPD).
                                         </p>
                                         <p class="fr-mb-0">
-                                            Nous vous invitons à compléter ces informations au plus vite ! Pour plus d'information sur le RGPD, veuillez consulter la documentation.
+                                            Elles permettent de générer des pages légales complètes et exactes : remplissez-les au plus vite (sinon certaines phrases seront incomplètes).
+                                            Pour plus d'information sur la gestion du RGPD, veuillez consulter la documentation.
                                         </p>
                                         <p class="fr-mb-0">
-                                            <a class="fr-link" href="https://reco-co.gitbook.io/reco-co/parametrer-mon-portail" target="_blank" rel="noopener external">Consulter la documentation</a>
+                                            <a class="fr-link" href="https://reco-co.gitbook.io/reco-co/aspects-juridiques/rgpd" target="_blank" rel="noopener external" title="Consulter la documentation sur le RGPD - nouvelle fenêtre">Consulter la documentation</a>
                                         </p>
                                     </div>
                                     <button type="button"
@@ -174,8 +176,7 @@
                                     {% endif %}
                                 {% endwith %}
                                 <a class="fr-btn fr-btn--secondary fr-icon-add-line fr-btn--icon-left fr-mb-4w"
-                                   href="{% url 'crm-site-configuration-tags' %}"
-                                   @click="if (formChanged) { $event.preventDefault(); $store.onLeaveAlert.isOpen = true; }">Ajouter un tag d'impact</a>
+                                   href="{% url 'crm-site-configuration-tags' %}">Modifier les tags d'impact</a>
                                 <h3 class="fr-h6 fr-mb-1w">Plugins</h3>
                                 <p class="fr-text--sm fr-mb-2w">
                                     Pour activer des plugins ou avoir plus d'informations, contactez l'équipe technique.

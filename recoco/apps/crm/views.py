@@ -299,7 +299,7 @@ def crm_search(request):
 class SiteConfigurationUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     form_class = SiteConfigurationForm
     template_name = "crm/siteconfiguration_update.html"
-    success_url = reverse_lazy("crm-site-dashboard")
+    success_url = reverse_lazy("crm-site-configuration")
 
     def test_func(self):
         return has_perm(
@@ -320,6 +320,7 @@ class SiteConfigurationUpdateView(LoginRequiredMixin, UserPassesTestMixin, Updat
         key = make_template_fragment_key("crisp", [self.request.site])
         cache.delete(key)
 
+        messages.success(self.request, "Les paramètres du site ont été enregistrés.")
         return super().form_valid(form)
 
 

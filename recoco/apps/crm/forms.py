@@ -41,13 +41,24 @@ class SiteConfigurationForm(forms.ModelForm):
     required_fields = [
         "main_topic",
         "description",
+    ]
+
+    legal_fields = [
         "legal_owner",
+        "legal_owner_name",
+        "legal_address",
+        "legal_phone_no",
+        "dpo_contact_email",
+        "gdpr_purposes",
+        "target_audience",
     ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name in self.required_fields:
             self.fields[name].required = True
+        for name in self.legal_fields:
+            self.fields[name].hide_optional_mention = True
 
     class Meta:
         model = home_models.SiteConfiguration
