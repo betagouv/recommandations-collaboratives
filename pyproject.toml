@@ -105,6 +105,7 @@ constraint-dependencies = [
     "mistune>=3.3.0",
     "jupyterlab>=4.6.2",
     "jupyter-server>=2.21.0",
+    "lxml-html-clean>=0.4.7",
     "oauthlib>=4.0.1",
     "opentelemetry-api>=1.45.1",
     "paramiko>=5.0.0",

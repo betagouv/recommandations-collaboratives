@@ -1,13 +1,14 @@
 """
-Project endpoints that bots reach with a service API key: listing projects,
+Project endpoints that bots reach with a service API key: listing and retrieving projects,
 creating a project that skips moderation, and managing the participants of a
 project: listing and attaching them, updating their roles or making one of them
 the owner (PATCH), and removing them.
 
-A bot lists projects with the permission to list those of the site. Only bots
-may create projects and manage their participants, with a service API key and a
-permission granted on the site: not staff, site admins (who hold every site
-permission) or superusers.
+A bot lists and retrieves projects with the permission to list those of the
+site. Only bots
+may create projects and manage their participants, with a service API key and a permission
+granted on the site: not staff, site admins (who hold every site permission)
+or superusers.
 """
 
 import uuid
@@ -70,6 +71,41 @@ def test_bot_with_list_permission_on_another_site_cannot_list_projects(
     assign_perm("sites.list_projects", service_account, baker.make(Site))
 
     response = bot_client.get(reverse("projects-list"))
+
+    assert response.status_code == 403
+
+
+########################################################################
+# retrieve a project
+########################################################################
+
+
+@pytest.mark.django_db
+def test_bot_with_list_permission_retrieves_a_project_of_the_site(
+    bot_client, service_account, current_site, project
+):
+    assign_perm("sites.list_projects", service_account, current_site)
+
+    response = bot_client.get(reverse("projects-detail", args=[project.id]))
+
+    assert response.status_code == 200
+    assert response.data["id"] == project.id
+
+
+@pytest.mark.django_db
+def test_bot_without_permission_cannot_retrieve_a_project(bot_client, project):
+    response = bot_client.get(reverse("projects-detail", args=[project.id]))
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_bot_with_list_permission_on_another_site_cannot_retrieve_a_project(
+    bot_client, service_account, project
+):
+    assign_perm("sites.list_projects", service_account, baker.make(Site))
+
+    response = bot_client.get(reverse("projects-detail", args=[project.id]))
 
     assert response.status_code == 403
 

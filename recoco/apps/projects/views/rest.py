@@ -92,6 +92,7 @@ class ProjectDetail(
 ):  # NB : interfaces are not completely respected due to legacy, cf #2077
     """Retrieve a project"""
 
+    authentication_classes = WITH_SERVICE_API_KEY
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = UserProjectSerializer
     # todo filter should not be necessary after cleaning recoco_sync 2122

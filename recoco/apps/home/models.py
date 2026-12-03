@@ -79,6 +79,12 @@ def create_site_permissions(sender, **kwargs):
         content_type=site_ct,
     )
 
+    auth_models.Permission.objects.get_or_create(
+        codename="manage_users",
+        name="Can create other users",
+        content_type=site_ct,
+    )
+
 
 class SiteActionManager(CurrentSiteManager, ActionManager):
     pass

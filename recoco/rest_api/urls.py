@@ -99,6 +99,11 @@ router.register(
     home_rest.SiteViewSet,
     basename="sites",
 )
+router.register(
+    r"users",
+    home_rest.UserViewSet,
+    basename="api-users",
+)
 
 # addressbook
 router.register(

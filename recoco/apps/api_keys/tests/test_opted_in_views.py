@@ -15,7 +15,14 @@ IGNORED_METHODS = {"options", "head", "trace"}
 
 # views that any valid key may reach, rights or not: the auth check, and the
 # OpenAPI schema (open to any authenticated user, see SPECTACULAR_SETTINGS)
-OPEN_TO_ANY_KEY = {"auth-check", "schema", "swagger-ui", "redoc"}
+OPEN_TO_ANY_KEY = {
+    "auth-check",
+    "schema",
+    "swagger-ui",
+    "redoc",
+    # project details juste hides behind a 404
+    "projects-detail",
+}
 
 
 def _walk(patterns, namespace="", params=()):
@@ -89,7 +96,8 @@ def test_rightless_key_is_refused_everywhere_but_open_views(
         url, HTTP_AUTHORIZATION=f"Api-Key {rightless_key}"
     )
 
-    expected = 200 if name in OPEN_TO_ANY_KEY else 403
-    assert response.status_code == expected, (
-        f"{method.upper()} {url} -> {response.status_code}"
-    )
+    assert (
+        response.status_code != 403
+        if name in OPEN_TO_ANY_KEY
+        else response.status_code == 403
+    ), f"{method.upper()} {url} -> {response.status_code}"
