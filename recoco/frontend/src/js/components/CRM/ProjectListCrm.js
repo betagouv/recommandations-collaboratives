@@ -308,7 +308,7 @@ Alpine.data('ProjectListCrm', (regions) => ({
   /*******************
    * Display functions
    ********************/
-  projectsCountLabel() {
+  projectsTableCaption() {
     if (this.projectsTotal === 0) {
       return 'Aucun résultat';
     }
@@ -317,6 +317,15 @@ Alpine.data('ProjectListCrm', (regions) => ({
       return `${this.projectsToDisplay.length} sur ${this.projectsTotal} résultat${plural}`;
     }
     return `${this.projectsTotal} résultat${plural}`;
+  },
+  projectsCountLabel() {
+    if (this.projectsTotal === 0) {
+      return 'Aucun résultat';
+    }
+    const plural = this.projectsTotal > 1 ? 's' : '';
+    if (this.projectsTotal > this.pagination.limit) {
+      return `- ${this.projectsTotal} dossier${plural} trouvé${plural}`;
+    }
   },
   projectTooltip(project) {
     return this.options.find((option) => option.value === project.status)
