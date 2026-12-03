@@ -61,6 +61,11 @@ from ..filters import (
     ProjectAssignedToUserFilter,
     ProjectSiteStatusFilter,
 )
+from ..permissions import (
+    CanCreateProjects,
+    CanListProjects,
+    CanManageProjectParticipants,
+)
 from ..serializers import (
     DocumentSerializer,
     NewDocumentSerializer,
@@ -81,21 +86,6 @@ from ..utils import get_roles, remove_participant, remove_role
 ########################################################################
 # Project API
 ########################################################################
-
-
-class CanListProjects(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return has_perm(request.user, "sites.list_projects", request.site)
-
-
-class CanCreateProjects(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return has_perm(request.user, "sites.create_projects", request.site)
-
-
-class CanManageProjectParticipants(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return has_perm(request.user, "sites.manage_project_participants", request.site)
 
 
 class ProjectDetail(
