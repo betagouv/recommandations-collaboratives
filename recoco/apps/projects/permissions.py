@@ -18,3 +18,10 @@ class CanCreateProjects(permissions.BasePermission):
 class CanManageProjectParticipants(permissions.BasePermission):
     def has_permission(self, request, view):
         return has_perm(request.user, "sites.manage_project_participants", request.site)
+
+
+class IsProjectLister(permissions.BasePermission):
+    """Advisors and staff of the site, who may list its projects"""
+
+    def has_permission(self, request, view):
+        return has_perm(request.user, "sites.list_projects", request.site)

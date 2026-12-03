@@ -44,7 +44,7 @@ from ..utils import (
     refresh_user_projects_in_session,
     remove_advisor,
     remove_collaborator,
-    set_owner,
+    set_owner, notify_members_of_project,
 )
 
 ########################################################################
@@ -285,7 +285,23 @@ def promote_collaborator_as_referent(request, project_id, user_id=None):
         # user is not on current site
         raise Http404()
 
-    set_owner(user, project)
+    changed = set_owner(user, project)
+    if changed:
+        action.send(
+            sender=user,
+            verb=verbs.Project.NEW_OWNER,
+            action_object=project,
+            target=project,
+        )
+
+        notification = {
+            "sender": user,
+            "verb": verbs.Project.NEW_OWNER,
+            "action_object": project,
+            "target": project,
+        }
+        notify_advisors_of_project(project, notification)
+        notify_members_of_project(project, notification)
 
     return redirect(reverse("projects-project-administration", args=[project_id]))
 

@@ -11,7 +11,6 @@ created: <2021-09-13 lun. 15:38>
 import uuid
 from typing import TYPE_CHECKING
 
-from actstream import action
 from django.contrib.auth import models as auth_models
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
@@ -26,7 +25,6 @@ from notifications import models as notifications_models
 from notifications.signals import notify
 
 from recoco import utils as uv_utils
-from recoco import verbs
 
 from . import models
 
@@ -94,22 +92,6 @@ def set_owner(user, project):
 
         project.phone = user.profile.phone_no
         project.save()
-
-    action.send(
-        sender=user,
-        verb=verbs.Project.NEW_OWNER,
-        action_object=project,
-        target=project,
-    )
-
-    notification = {
-        "sender": user,
-        "verb": verbs.Project.NEW_OWNER,
-        "action_object": project,
-        "target": project,
-    }
-    notify_advisors_of_project(project, notification)
-    notify_members_of_project(project, notification)
 
     return True
 

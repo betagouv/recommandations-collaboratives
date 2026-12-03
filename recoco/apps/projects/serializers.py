@@ -21,7 +21,7 @@ from recoco.rest_api.serializers import BaseSerializerMixin
 from recoco.utils import get_group_for_site
 
 from .models import Document, Note, Project, ProjectSite, Topic, UserProjectStatus
-from .utils import assign_collaborator, assign_role, set_owner
+from .utils import assign_collaborator, assign_role, get_roles
 
 
 class TopicSerializer(serializers.HyperlinkedModelSerializer):
@@ -256,7 +256,7 @@ API_PROJECT_STATES = [
 ]
 
 
-def validate_and_get_user_for_site(email, site):
+def validate_and_get_human_for_site(email, site):
     """Return the user with given email, refusing an unknown or unusable account"""
     try:
         return get_verified_human_for_site(email, site)
@@ -303,7 +303,7 @@ class NewProjectSerializer(ProjectSerializer):
 
     def validate_owner_email(self, value):
         # converts email from string to user at this point
-        return validate_and_get_user_for_site(value, self.current_site)
+        return validate_and_get_human_for_site(value, self.current_site)
 
     def validate(self, data):
         if ("location_y" in data) != ("location_x" in data):
@@ -369,73 +369,83 @@ class NewProjectSerializer(ProjectSerializer):
         return project
 
 
-class ProjectParticipantSerializer(serializers.Serializer):
-    """Someone attached to a project, with the invite roles they hold on it"""
+class ProjectParticipantSerializer(BaseSerializerMixin):
+    """Someone attached to a project, with the invite roles they hold on it
 
-    email = serializers.EmailField(source="user.email")
-    roles = serializers.ListField(
-        child=serializers.ChoiceField(choices=["COLLABORATOR", "SWITCHTENDER"])
-    )
-    is_owner = serializers.BooleanField()
+    On creation, the person is given by `email` and attached with the `roles`
+    given to the project of the view, without anyone being notified. Roles
+    they already hold are kept. `created` tells afterwards whether the person
+    just got at least one role.
 
+    On a partial update, the participant comes from the url: `roles` replaces
+    the roles they hold, and `is_owner` makes them the owner.
+    """
 
-class ProjectParticipantRoleSerializer(BaseSerializerMixin, serializers.Serializer):
-    """Attach someone, given by email, to a project with the given role"""
+    ROLES = ["COLLABORATOR", "SWITCHTENDER"]
 
-    # verb of the history entry for each role, as the invitation writes it
     JOINED_VERBS = {
         "COLLABORATOR": verbs.Project.JOINED_BY_INVITATION,
         "SWITCHTENDER": verbs.Project.BECAME_ADVISOR,
     }
 
-    email = serializers.EmailField(max_length=150)
-    role = serializers.ChoiceField(choices=["COLLABORATOR", "SWITCHTENDER"])
+    email = serializers.EmailField()
+    # required on creation, optional on a partial update, where no role at
+    # all removes the participant
+    roles = serializers.ListField(child=serializers.ChoiceField(choices=ROLES))
+    is_owner = serializers.BooleanField(required=False)
 
-    def validate_email(self, value):
-        # converts email from string to user at this point
-        return validate_and_get_user_for_site(value, self.current_site)
+    created = False
 
-    @transaction.atomic
-    def create(self, validated_data):
-        user = validated_data["email"]  # validation converted email to user
-        project = validated_data["project"]
-        role = validated_data["role"]
+    @property
+    def project(self) -> Project:
+        return self.context["view"].project
 
-        joined = assign_role(user, project, role, self.current_site)
+    def get_fields(self):
+        fields = super().get_fields()
+        view = self.context.get("view")
+        if getattr(view, "action", None) == "partial_update":
+            # the participant comes from the url, the email is only given back
+            fields["email"].read_only = True
+        return fields
 
-        # already held the role: the view answers a 200, not a 201
-        self.created = joined
+    def validate(self, data):
+        if "email" not in data:
+            # a partial update, the participant comes from the url
+            return data
 
-        # history only, no notification (no project_*_joined signal is sent)
-        if joined:
-            action.send(
-                user,
-                verb=self.JOINED_VERBS[role],
-                action_object=project,
-                target=project,
+        if not data.get("roles"):
+            raise serializers.ValidationError(
+                {"roles": "At least one role must be given."}
             )
 
-        # the email was validated into its user, answer with the email given
-        return {**validated_data, "email": self.initial_data["email"]}
+        try:
+            data["user"] = validate_and_get_human_for_site(
+                data["email"], self.current_site
+            )
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"email": exc.detail}) from exc
+        return data
 
-
-class ProjectOwnerSerializer(BaseSerializerMixin, serializers.Serializer):
-    """Make someone, given by email, the owner of a project"""
-
-    email = serializers.EmailField(max_length=150)
-
-    def validate_email(self, value):
-        # converts email from string to user at this point
-        return validate_and_get_user_for_site(value, self.current_site)
-
-    @transaction.atomic
     def create(self, validated_data):
-        user = validated_data["email"]  # validation converted email to user
+        user = validated_data["user"]
 
-        set_owner(user, validated_data["project"])
+        for role in dict.fromkeys(validated_data["roles"]):
+            if assign_role(user, self.project, role, self.current_site):
+                self.created = True
+                # keep the project history, but without notifying anyone
+                action.send(
+                    user,
+                    verb=self.JOINED_VERBS[role],
+                    action_object=self.project,
+                    target=self.project,
+                )
 
-        # the email was validated into its user, answer with the email given
-        return {**validated_data, "email": self.initial_data["email"]}
+        return {
+            # the email is given back as it was sent
+            "email": validated_data["email"],
+            "roles": get_roles(user, self.project, self.current_site),
+            "is_owner": self.project.owner == user,
+        }
 
 
 class ProjectForListSerializer(BaseSerializerMixin):

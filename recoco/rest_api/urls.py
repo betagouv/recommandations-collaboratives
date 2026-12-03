@@ -117,6 +117,12 @@ router.register(
     basename="api-addressbook-contact",
 )
 
+router.register(
+    r"projects/(?P<project_id>\d+)/participants",
+    projects_rest.ProjectParticipantViewSet,
+    basename="projects-participants",
+)
+
 
 api_urls = [
     path(
@@ -129,26 +135,26 @@ api_urls = [
         projects_rest.ProjectListCreate.as_view(),
         name="projects-list",
     ),
-    path(
-        "projects/<int:project_id>/participants/",
-        projects_rest.ProjectParticipantList.as_view(),
-        name="projects-participants-list",
-    ),
-    path(
-        "projects/<int:project_id>/participants/<str:email>/",
-        projects_rest.ProjectParticipantDetail.as_view(),
-        name="projects-participants-detail",
-    ),
-    path(
-        "projects/<int:project_id>/participants/<str:email>/<str:role>/",
-        projects_rest.ProjectParticipantRoleDetail.as_view(),
-        name="projects-participants-role-detail",
-    ),
-    path(
-        "projects/<int:project_id>/owner/",
-        projects_rest.ProjectOwnerDetail.as_view(),
-        name="projects-owner-detail",
-    ),
+    # path(
+    #     "projects/<int:project_id>/participants/",
+    #     projects_rest.ProjectParticipantList.as_view(),
+    #     name="projects-participants-list",
+    # ),
+    # path(
+    #     "projects/<int:project_id>/participants/<str:email>/",
+    #     projects_rest.ProjectParticipantDetail.as_view(),
+    #     name="projects-participants-detail",
+    # ),
+    # path(
+    #     "projects/<int:project_id>/participants/<str:email>/<str:role>/",
+    #     projects_rest.ProjectParticipantRoleDetail.as_view(),
+    #     name="projects-participants-role-detail",
+    # ),
+    # path(
+    #     "projects/<int:project_id>/owner/",
+    #     projects_rest.ProjectOwnerDetail.as_view(),
+    #     name="projects-owner-detail",
+    # ),
     # path(
     #     "projects/my_departments",
     #     projects_rest.ProjectDepartmentList.as_view(),
