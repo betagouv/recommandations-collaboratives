@@ -1,4 +1,12 @@
-.project-list-crm {
+.list-crm {
+  &__projects-count-label {
+    color: var(--light-text-default-grey, #3a3a3a);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.5rem;
+    text-wrap: nowrap;
+  }
+
   .project-list-crm__filters {
     display: flex;
     flex-direction: column;
@@ -7,22 +15,26 @@
       display: flex;
       line-height: 1rem;
     }
-    .filter__label,
-    label {
-      color: var(--light-text-mention-grey, #666);
-      font-size: 0.875rem;
-      font-weight: 400;
-      line-height: 1.5rem;
-      margin-right: 0.625rem;
+  }
+
+  .user-list-crm__filters, .orga-list-crm__filters {
+    display: flex;
+    gap: 1rem;
+    &-section {
+      display: flex;
+      line-height: 1rem;
     }
   }
-  &__projects-count-label {
-    color: var(--light-text-default-grey, #3a3a3a);
+
+  .filter__label,
+  label {
+    color: var(--light-text-mention-grey, #666);
     font-size: 0.875rem;
-    font-weight: 700;
+    font-weight: 400;
     line-height: 1.5rem;
-    text-wrap: nowrap;
+    margin-right: 0.625rem;
   }
+
 
   .multi-select {
     &__container {
