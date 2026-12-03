@@ -16,6 +16,7 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.contrib.sites.shortcuts import get_current_site
+from django.db import transaction
 from django.db.models import Count, F, OuterRef, Prefetch, Q, QuerySet, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -64,7 +65,6 @@ from ..permissions import (
     CanCreateProjects,
     CanListProjects,
     CanManageProjectParticipants,
-    IsProjectLister,
 )
 from ..serializers import (
     DocumentSerializer,
@@ -540,14 +540,16 @@ class ProjectParticipantViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet
             remove_role(user, self.project, role, site)
 
         for role in set(new_roles) - set(old_roles):
-            assign_role(user, self.project, role, site)
-            action.send(
-                user,
-                verb=self.JOINED_VERBS[role],
-                action_object=self.project,
-                target=self.project,
-            )
+            changed = assign_role(user, self.project, role, site)
+            if changed:
+                action.send(
+                    user,
+                    verb=self.JOINED_VERBS[role],
+                    action_object=self.project,
+                    target=self.project,
+                )
 
+    @transaction.atomic
     def partial_update(self, request, *args, **kwargs):
         user, old_roles = self.get_object()
         is_owner = user == self.project.owner
@@ -560,13 +562,11 @@ class ProjectParticipantViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet
         # validate configuration
         if is_owner and not new_is_owner:
             raise ValidationError(
-                {
-                    "is_owner": "Impossible de retirer le statut de référent directement. Il faut assigner un autre référent pour cette opération."
-                }
+                {"is_owner": "Cannot remove owner. You must assign a new one instead."}
             )
 
         if is_owner and "COLLABORATOR" not in new_roles:
-            raise ValidationError(  # todo check language
+            raise ValidationError(
                 {"roles": "The owner of a project cannot stop being a collaborator."}
             )
 
@@ -866,7 +866,7 @@ class ProjectSiteViewSet(viewsets.GenericViewSet):
     """
 
     serializer_class = ProjectSiteSerializer
-    permission_classes = [permissions.IsAuthenticated, IsProjectLister]
+    permission_classes = [permissions.IsAuthenticated, CanListProjects]
 
     def get_queryset(self):
         qs = models.ProjectSite.objects.filter(site=self.request.site)

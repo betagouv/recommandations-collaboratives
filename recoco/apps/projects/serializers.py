@@ -400,6 +400,7 @@ class ProjectParticipantSerializer(BaseSerializerMixin):
     def project(self) -> Project:
         return self.context["view"].project
 
+    # override to have a clean swagger
     def get_fields(self):
         fields = super().get_fields()
         view = self.context.get("view")
@@ -426,6 +427,7 @@ class ProjectParticipantSerializer(BaseSerializerMixin):
             raise serializers.ValidationError({"email": exc.detail}) from exc
         return data
 
+    @transaction.atomic
     def create(self, validated_data):
         user = validated_data["user"]
 

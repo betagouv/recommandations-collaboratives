@@ -210,14 +210,14 @@ def delete_project_notifications(user, project):
 
 @transaction.atomic
 def remove_collaborator(user, project):
-    """Remove a collaborator from a project, along with her notifications"""
+    """Remove a collaborator from a project, along with their notifications"""
     unassign_collaborator(user, project)
     delete_project_notifications(user, project)
 
 
 @transaction.atomic
 def remove_advisor(user, project, site):
-    """Remove an advisor from a project, along with her notifications and
+    """Remove an advisor from a project, along with their notifications and
     dashboard entry"""
     unassign_advisor(user, project, site)
     delete_project_notifications(user, project)
