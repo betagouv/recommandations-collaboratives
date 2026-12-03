@@ -197,6 +197,8 @@ class ProjectDetail(
 
     def delete(self, request, project_id, format=None):
         project = get_object_or_404(models.Project.on_site, pk=project_id)
+        if project.sites.count() > 1:
+            raise ValidationError("This project is used by several sites.")
         delete_project(project)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
