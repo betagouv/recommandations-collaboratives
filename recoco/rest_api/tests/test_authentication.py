@@ -90,9 +90,10 @@ def test_auth_check_accepts_a_logged_in_user(api_client):
 
 @pytest.mark.django_db
 def test_api_key_is_accepted_on_project_detail(
-    api_client, service_account_key, make_project
+    api_client, service_account_key, make_project, current_site
 ):
-    _, key = service_account_key
+    bot, key = service_account_key
+    assign_perm("sites.list_projects", bot, current_site)
     url = reverse("projects-detail", args=[make_project().id])
 
     response = api_client.get(url, HTTP_AUTHORIZATION=f"Api-Key {key}")

@@ -14,15 +14,22 @@ from ..models import ServiceAPIKey
 IGNORED_METHODS = {"options", "head", "trace"}
 
 # views that any valid key may reach, rights or not: the auth check, and the
-# OpenAPI schema (open to any authenticated user, see SPECTACULAR_SETTINGS)
+# OpenAPI schema (open to any authenticated user, see SPECTACULAR_SETTINGS).
+# An entry is either a URL name (every method open) or a (name, method) tuple
+# (only that method open).
 OPEN_TO_ANY_KEY = {
     "auth-check",
     "schema",
     "swagger-ui",
     "redoc",
     # project details juste hides behind a 404
-    "projects-detail",
+    ("projects-detail", "get"),
+    ("projects-detail", "patch"),
 }
+
+
+def _is_open(name, method):
+    return name in OPEN_TO_ANY_KEY or (name, method) in OPEN_TO_ANY_KEY
 
 
 def _walk(patterns, namespace="", params=()):
@@ -70,7 +77,10 @@ def test_some_views_are_opted_in():
 
 def test_open_views_are_opted_in():
     # an exemption for a view that is no longer opted in would go unnoticed
-    assert OPEN_TO_ANY_KEY <= {name for name, _, _ in OPTED_IN_ENDPOINTS}
+    opted_in = {name for name, _, _ in OPTED_IN_ENDPOINTS} | {
+        (name, method) for name, _, method in OPTED_IN_ENDPOINTS
+    }
+    assert OPEN_TO_ANY_KEY <= opted_in
 
 
 @pytest.fixture
@@ -98,6 +108,6 @@ def test_rightless_key_is_refused_everywhere_but_open_views(
 
     assert (
         response.status_code != 403
-        if name in OPEN_TO_ANY_KEY
+        if _is_open(name, method)
         else response.status_code == 403
     ), f"{method.upper()} {url} -> {response.status_code}"

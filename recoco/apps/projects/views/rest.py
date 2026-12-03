@@ -120,11 +120,7 @@ class ProjectDetail(
         if self.request.method == "DELETE":
             perm_class = IsServiceAPIKey & CanDeleteProjects
         else:
-            common_perm = permissions.IsAuthenticated
-            # bots can neither read nor update a project
-            human_perm = ~IsServiceAPIKey
-
-            perm_class = common_perm & human_perm
+            perm_class = permissions.IsAuthenticated
         return [perm_class()]
 
     def get_object(self, project_id):

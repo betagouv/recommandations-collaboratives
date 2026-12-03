@@ -1112,13 +1112,3 @@ def test_project_of_another_site_is_not_deleted(deleter_client, make_project):
     assert response.status_code == 404
     project.refresh_from_db()
     assert project.deleted is None
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("method", ["get", "post", "put", "patch"])
-def test_bot_can_only_delete_project(deleter_client, project, method):
-    response = getattr(deleter_client, method)(delete_project_url(project))
-
-    assert response.status_code == 403
-    project.refresh_from_db()
-    assert project.deleted is None
