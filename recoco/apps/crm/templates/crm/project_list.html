@@ -41,7 +41,7 @@
                         </div>
                         <!-- Sort selector -->
                         <div class="fr-ml-2w">
-                            {% include "fragments/filter_generic.html" with label="Trier par" queryparam="ordering" current_value=default_sort a11y_label="Sélectionnez un mode de tri pour les dossiers" values=sort_options js_activate=True x_model="backendSearch.ordering" on_change="saveSelectedFilter($event.target.value, 'ordering')" extra_classes="fr-select-group--blue fr-select-group--sm" %}
+                            {% include "fragments/filter_generic.html" with label="Trier par" queryparam="ordering" current_value=default_sort a11y_label="Sélectionnez un mode de tri pour les dossiers" values=sort_options js_activate=True x_model="backendSearch.ordering" on_change="saveSelectedFilter($event.target.value, 'ordering')" extra_classes="fr-select-group--sm" %}
                         </div>
                     </div>
 
@@ -62,16 +62,18 @@
                     </div>
                 </div>
 
-                <!-- TODO Third filter line-->
+                <!-- Third filter line-->
                 <div class="project-list-crm__filters-section">
                     <!-- Badges filter summary -->
                     {% include "fragments/btn_badge_filter_list.html" %}
 
                     <!-- Reset filter -->
                     <a href="{% url 'crm-project-list' %}"
-                        class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-refresh-line fr-btn--icon-left text-nowrap"
+                        class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-refresh-line fr-btn--icon-left text-nowrap fr-ml-1w"
                         title="Réinitialiser la recherche et les filtres"
-                        data-test-id="reset-filters">Réinitialiser</a>
+                        data-test-id="reset-filters"
+                        x-show="!isSearchPristine"
+                        >Réinitialiser</a>
                 </div>
                     {% comment %} TODO Add CSV download button with backend functionnality {% endcomment %}
                 {% comment %} <button class="fr-btn fr-btn--sm no-wrap" title="Télécharger en CSV">🚧Télécharger en CSV</button> {% endcomment %}

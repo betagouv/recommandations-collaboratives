@@ -82,6 +82,11 @@ Alpine.data('ProjectListCrm', (regions) => ({
   get regionDepartments() {
       return this.regions.flatMap((region) => region.departments);
   },
+  get isSearchPristine() {
+    return this.backendSearch.searchText == '' &&
+    (this.backendSearch.searchDepartment.length == 0 || this.backendSearch.searchDepartment.length == this.regionDepartments.length) &&
+    this.backendSearch.searchStatus.length == 0;
+  },
   async init() {
     const projectsResponse = await this.getProjects();
     this.projects.push([...projectsResponse.results]);
