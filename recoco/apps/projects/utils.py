@@ -234,44 +234,44 @@ def remove_participant(user, project, site):
 
 
 def assign_role(user, project, role, site):
-    """Attach someone to a project with the given invite role
+    """Attach someone to a project with the given role
 
     Return whether the person just got the role.
     """
     if role == "COLLABORATOR":
         return assign_collaborator(user, project)
-    elif role == "SWITCHTENDER":
+    elif role == "ADVISOR":
         return assign_advisor(user, project, site=site)
     else:
-        raise ValueError(f"Unhandled invite role '{role}'")
+        raise ValueError(f"Unhandled role '{role}'")
 
 
 def get_roles(user, project, site):
-    """Return the invite roles someone holds on a project, for the given site"""
+    """Return the roles someone holds on a project, for the given site"""
     roles = []
 
     if project.projectmember_set.filter(member=user).exists():
         roles.append("COLLABORATOR")
 
     if project.switchtender_sites.filter(site=site, switchtender=user).exists():
-        roles.append("SWITCHTENDER")
+        roles.append("ADVISOR")
 
     return roles
 
 
 @transaction.atomic
 def remove_role(user, project, role, site):
-    """Remove one invite role of someone on a project, keeping the others
+    """Remove one role of someone on a project, keeping the others
 
     Roles share permissions, hence those of the remaining roles are assigned
     again once the given one is removed.
     """
     if role == "COLLABORATOR":
         remove_collaborator(user, project)
-    elif role == "SWITCHTENDER":
+    elif role == "ADVISOR":
         remove_advisor(user, project, site)
     else:
-        raise ValueError(f"Unhandled invite role '{role}'")
+        raise ValueError(f"Unhandled role '{role}'")
 
     for remaining_role in get_roles(user, project, site):
         assign_role(user, project, remaining_role, site)
@@ -279,7 +279,7 @@ def remove_role(user, project, role, site):
 
 @transaction.atomic
 def change_role(user, project, role, site):
-    """Make someone hold only the given invite role on a project
+    """Make someone hold only the given role on a project
 
     Removing a role may remove permissions shared with the new one, hence all
     of them are removed before assigning the new one.

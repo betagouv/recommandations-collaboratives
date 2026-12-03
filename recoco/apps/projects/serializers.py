@@ -381,11 +381,11 @@ class ProjectParticipantSerializer(BaseSerializerMixin):
     the roles they hold, and `is_owner` makes them the owner.
     """
 
-    ROLES = ["COLLABORATOR", "SWITCHTENDER"]
+    ROLES = ["COLLABORATOR", "ADVISOR"]
 
     JOINED_VERBS = {
         "COLLABORATOR": verbs.Project.JOINED_BY_INVITATION,
-        "SWITCHTENDER": verbs.Project.BECAME_ADVISOR,
+        "ADVISOR": verbs.Project.BECAME_ADVISOR,
     }
 
     email = serializers.EmailField()

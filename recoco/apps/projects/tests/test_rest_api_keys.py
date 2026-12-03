@@ -347,7 +347,7 @@ def test_bot_attaches_an_advisor(
 
     response = bot_client.post(
         reverse("projects-participants-list", args=[project.id]),
-        data={"email": "john@example.com", "roles": ["SWITCHTENDER"]},
+        data={"email": "john@example.com", "roles": ["ADVISOR"]},
     )
 
     assert response.status_code == 201
@@ -367,7 +367,7 @@ def test_bot_attaches_an_advisor(
     "data",
     [
         {"roles": ["OBSERVER"]},
-        {"roles": ["SWITCHTENDER", "OBSERVER"]},
+        {"roles": ["ADVISOR", "OBSERVER"]},
         {"roles": []},
     ],
 )
@@ -398,14 +398,14 @@ def test_bot_attaches_someone_with_both_roles(
 
     response = bot_client.post(
         reverse("projects-participants-list", args=[project.id]),
-        data={"email": "jane@example.com", "roles": ["SWITCHTENDER", "COLLABORATOR"]},
+        data={"email": "jane@example.com", "roles": ["ADVISOR", "COLLABORATOR"]},
     )
 
     assert response.status_code == 201
-    assert response.data["roles"] == ["COLLABORATOR", "SWITCHTENDER"]
+    assert response.data["roles"] == ["COLLABORATOR", "ADVISOR"]
     assert utils.get_roles(jane, project, current_site) == [
         "COLLABORATOR",
-        "SWITCHTENDER",
+        "ADVISOR",
     ]
     assert Action.objects.filter(verb=verbs.Project.JOINED_BY_INVITATION).count() == 1
     assert Action.objects.filter(verb=verbs.Project.BECAME_ADVISOR).count() == 1
@@ -440,11 +440,11 @@ def test_attaching_again_writes_no_new_history(
     # a new role is added, the one already held is kept
     third_response = bot_client.post(
         url,
-        data={"email": "jane@example.com", "roles": ["SWITCHTENDER"]},
+        data={"email": "jane@example.com", "roles": ["ADVISOR"]},
     )
 
     assert third_response.status_code == 201
-    assert third_response.data["roles"] == ["COLLABORATOR", "SWITCHTENDER"]
+    assert third_response.data["roles"] == ["COLLABORATOR", "ADVISOR"]
     assert Action.objects.filter(verb=verbs.Project.JOINED_BY_INVITATION).count() == 1
 
 
@@ -511,7 +511,7 @@ PARTICIPANT_CALLS = {
     ),
     "update_roles": lambda client, project, user: client.patch(
         detail_url(project, user.username),
-        data={"roles": ["SWITCHTENDER"]},
+        data={"roles": ["ADVISOR"]},
     ),
     "change_owner": lambda client, project, user: client.patch(
         detail_url(project, user.username),
@@ -629,10 +629,10 @@ def test_bot_lists_the_participants(
 ):
     owner = make_participant(project, email="owner@example.com", is_owner=True)
     collaborator = make_participant(project, email="jane@example.com")
-    advisor = make_participant(project, "SWITCHTENDER", email="john@example.com")
+    advisor = make_participant(project, "ADVISOR", email="john@example.com")
 
     # someone holding two roles is listed once
-    utils.assign_role(collaborator, project, "SWITCHTENDER", current_site)
+    utils.assign_role(collaborator, project, "ADVISOR", current_site)
 
     # an advisor on another site is not listed
     other_site = baker.make(Site)
@@ -653,8 +653,8 @@ def test_bot_lists_the_participants(
         for participation in response.data
     ] == [
         (owner.email, ["COLLABORATOR"], True),
-        (collaborator.email, ["COLLABORATOR", "SWITCHTENDER"], False),
-        (advisor.email, ["SWITCHTENDER"], False),
+        (collaborator.email, ["COLLABORATOR", "ADVISOR"], False),
+        (advisor.email, ["ADVISOR"], False),
     ]
 
 
@@ -663,39 +663,39 @@ def test_bot_removes_the_collaborator_role(
     manager_client, current_site, project, make_participant
 ):
     collaborator = make_participant(project, email="jane@example.com")
-    utils.assign_role(collaborator, project, "SWITCHTENDER", current_site)
+    utils.assign_role(collaborator, project, "ADVISOR", current_site)
 
     # the email of the url is case insensitive
     response = manager_client.patch(
         detail_url(project, "JANE@example.com"),
-        data={"roles": ["SWITCHTENDER"]},
+        data={"roles": ["ADVISOR"]},
     )
 
     assert response.status_code == 200
     assert response.data == {
         "email": "jane@example.com",
-        "roles": ["SWITCHTENDER"],
+        "roles": ["ADVISOR"],
         "is_owner": False,
     }
 
-    assert utils.get_roles(collaborator, project, current_site) == ["SWITCHTENDER"]
+    assert utils.get_roles(collaborator, project, current_site) == ["ADVISOR"]
     # a permission shared by both roles is kept
     assert collaborator.has_perm("projects.manage_collaborators", project)
 
 
 @pytest.mark.django_db
 def test_bot_adds_a_role(manager_client, current_site, project, make_participant):
-    advisor = make_participant(project, "SWITCHTENDER")
+    advisor = make_participant(project, "ADVISOR")
 
     response = manager_client.patch(
         detail_url(project, advisor.username),
-        data={"roles": ["SWITCHTENDER", "COLLABORATOR"]},
+        data={"roles": ["ADVISOR", "COLLABORATOR"]},
     )
 
     assert response.status_code == 200
     assert utils.get_roles(advisor, project, current_site) == [
         "COLLABORATOR",
-        "SWITCHTENDER",
+        "ADVISOR",
     ]
     # the history is kept, but no one is notified
     assert Action.objects.filter(
@@ -705,11 +705,11 @@ def test_bot_adds_a_role(manager_client, current_site, project, make_participant
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("roles", [["OBSERVER"], ["UNKNOWN"], "SWITCHTENDER"])
+@pytest.mark.parametrize("roles", [["OBSERVER"], ["UNKNOWN"], "ADVISOR"])
 def test_unknown_role_is_rejected(
     manager_client, current_site, project, make_participant, roles
 ):
-    advisor = make_participant(project, "SWITCHTENDER")
+    advisor = make_participant(project, "ADVISOR")
 
     response = manager_client.patch(
         detail_url(project, advisor.username),
@@ -718,7 +718,7 @@ def test_unknown_role_is_rejected(
 
     assert response.status_code == 400
     assert "roles" in response.data
-    assert utils.get_roles(advisor, project, current_site) == ["SWITCHTENDER"]
+    assert utils.get_roles(advisor, project, current_site) == ["ADVISOR"]
 
 
 @pytest.mark.django_db
@@ -740,7 +740,7 @@ def test_empty_roles_removes_the_participant(
     manager_client, current_site, project, make_participant
 ):
     collaborator = make_participant(project)
-    utils.assign_role(collaborator, project, "SWITCHTENDER", current_site)
+    utils.assign_role(collaborator, project, "ADVISOR", current_site)
 
     response = manager_client.patch(
         detail_url(project, collaborator.username),
@@ -758,7 +758,7 @@ def test_put_is_not_allowed(manager_client, current_site, project, make_particip
 
     response = manager_client.put(
         detail_url(project, collaborator.username),
-        data={"roles": ["SWITCHTENDER"], "is_owner": False},
+        data={"roles": ["ADVISOR"], "is_owner": False},
     )
 
     assert response.status_code == 405
@@ -806,7 +806,7 @@ def test_bot_removes_a_participant(
 @pytest.mark.django_db
 def test_unknown_participant_is_rejected(manager_client, project, make_participant):
     make_participant(project)
-    make_participant(project, "SWITCHTENDER")
+    make_participant(project, "ADVISOR")
 
     # no account answers a 400, an account that is not a participant a 404
     assert (
@@ -822,13 +822,13 @@ def test_unknown_participant_is_rejected(manager_client, project, make_participa
 @pytest.mark.django_db
 def test_owner_is_not_removed(manager_client, current_site, project, make_participant):
     owner = make_participant(project, is_owner=True)
-    utils.assign_role(owner, project, "SWITCHTENDER", current_site)
+    utils.assign_role(owner, project, "ADVISOR", current_site)
 
     url = detail_url(project, owner.username)
     assert manager_client.delete(url).status_code == 400
 
     # the owner cannot stop being a collaborator, nor the owner
-    for data in ({"roles": ["SWITCHTENDER"]}, {"roles": []}, {"is_owner": False}):
+    for data in ({"roles": ["ADVISOR"]}, {"roles": []}, {"is_owner": False}):
         assert (
             manager_client.patch(
                 url,
@@ -840,7 +840,7 @@ def test_owner_is_not_removed(manager_client, current_site, project, make_partic
     assert project.owner == owner
     assert utils.get_roles(owner, project, current_site) == [
         "COLLABORATOR",
-        "SWITCHTENDER",
+        "ADVISOR",
     ]
 
     # yet the owner can stop being an advisor
@@ -864,7 +864,7 @@ def test_owner_is_not_removed(manager_client, current_site, project, make_partic
 def test_bot_changes_the_owner(manager_client, project, make_participant):
     former_owner = make_participant(project, is_owner=True)
     collaborator = make_participant(project)
-    make_participant(project, "SWITCHTENDER")
+    make_participant(project, "ADVISOR")
 
     collaborator.profile.phone_no = "0102030405"
     collaborator.profile.save()
@@ -905,7 +905,7 @@ def test_advisor_made_owner_becomes_a_collaborator(
     manager_client, current_site, project, make_participant
 ):
     make_participant(project, is_owner=True)
-    advisor = make_participant(project, "SWITCHTENDER")
+    advisor = make_participant(project, "ADVISOR")
 
     response = manager_client.patch(
         detail_url(project, advisor.username),
@@ -916,7 +916,7 @@ def test_advisor_made_owner_becomes_a_collaborator(
     assert project.owner == advisor
     assert utils.get_roles(advisor, project, current_site) == [
         "COLLABORATOR",
-        "SWITCHTENDER",
+        "ADVISOR",
     ]
 
 

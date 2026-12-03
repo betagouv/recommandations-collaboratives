@@ -164,7 +164,7 @@ def test_remove_role_rejects_observer(current_site, project):
     with pytest.raises(ValueError):
         utils.remove_role(advisor, project, "OBSERVER", current_site)
 
-    assert utils.get_roles(advisor, project, current_site) == ["SWITCHTENDER"]
+    assert utils.get_roles(advisor, project, current_site) == ["ADVISOR"]
 
 
 @pytest.mark.django_db

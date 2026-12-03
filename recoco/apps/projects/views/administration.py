@@ -41,10 +41,11 @@ from ..utils import (
     get_advising_context_for_project,
     is_regional_actor_for_project,
     notify_advisors_of_project,
+    notify_members_of_project,
     refresh_user_projects_in_session,
     remove_advisor,
     remove_collaborator,
-    set_owner, notify_members_of_project,
+    set_owner,
 )
 
 ########################################################################
@@ -319,7 +320,7 @@ def promote_collaborator_as_advisor(request, project_id, user_id=None):
         # user is not on current site
         raise Http404()
 
-    change_role(user, project, "SWITCHTENDER", request.site)
+    change_role(user, project, "ADVISOR", request.site)
 
     return redirect(reverse("projects-project-administration", args=[project_id]))
 

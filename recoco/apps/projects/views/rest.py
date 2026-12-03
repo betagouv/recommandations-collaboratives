@@ -486,7 +486,7 @@ class ProjectParticipantViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet
                     "is_owner": False,
                 },
             )
-            participant["roles"].append("SWITCHTENDER")
+            participant["roles"].append("ADVISOR")
 
         participants = sorted(
             participants.values(),
