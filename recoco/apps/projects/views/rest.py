@@ -11,17 +11,20 @@ from __future__ import annotations
 
 from copy import copy
 
+from actstream import action
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.contrib.sites.shortcuts import get_current_site
+from django.db import transaction
 from django.db.models import Count, F, OuterRef, Prefetch, Q, QuerySet, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from notifications import models as notifications_models
 from rest_framework import mixins, permissions, status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.generics import (
-    CreateAPIView,
     ListCreateAPIView,
     RetrieveAPIView,
 )
@@ -58,40 +61,30 @@ from ..filters import (
     ProjectAssignedToUserFilter,
     ProjectSiteStatusFilter,
 )
+from ..permissions import (
+    CanCreateProjects,
+    CanListProjects,
+    CanManageProjectParticipants,
+)
 from ..serializers import (
     DocumentSerializer,
     NewDocumentSerializer,
     NewProjectSerializer,
     ProjectForListSerializer,
     ProjectLocationSerializer,
-    ProjectMembershipSerializer,
+    ProjectParticipantSerializer,
     ProjectSiteSerializer,
     TopicSerializer,
     UserProjectSerializer,
     UserProjectStatusForListSerializer,
     UserProjectStatusSerializer,
+    validate_and_get_human_for_site,
 )
+from ..utils import assign_role, get_roles, remove_participant, remove_role, set_owner
 
 ########################################################################
 # Project API
 ########################################################################
-
-
-class CanListProjects(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return has_perm(request.user, "sites.list_projects", request.site)
-
-
-class CanCreateProjects(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return has_perm(request.user, "sites.create_projects", request.site)
-
-
-class CanManageProjectMembersAndAdvisors(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return has_perm(
-            request.user, "sites.manage_project_members_advisors", request.site
-        )
 
 
 class ProjectDetail(
@@ -172,52 +165,6 @@ class ProjectDetail(
             #     )
             return Response(UserProjectSerializer(p, context=context).data)
         return Response(write_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
-class ProjectMembershipOrAdvisorCreate(CreateAPIView):
-    """Attach a collaborator or an advisor to a project
-
-     The person is given by email, in the `email` field, and must already have
-     an account on the current site. The `role` field says how it is attached
-     to the project:
-
-     - `COLLABORATOR`: a participant, member of the project team;
-     - `SWITCHTENDER`: an advisor, who follows the project for the site.
-
-     The attachment is immediate: unlike an invitation, no email is sent and
-     there is nothing to accept. It answers a `201` when the person gets the
-     role, and a `200` when they already held it on this project, which is then
-     a no-op.
-
-    An unknown email, or the one of an account of
-     another site, of a disabled account or of a bot, is rejected with a `400`.
-     The project history records that the person joined, the first time they
-     get the role.
-
-     The project has to be one of the current site, and the caller needs the
-     `sites.manage_project_members_advisors` permission on that site, and must
-     authenticate with a service API key: only bots may attach people this way.
-     No site group holds the permission, it is granted per site to bots.
-    """
-
-    authentication_classes = WITH_SERVICE_API_KEY
-    permission_classes = [IsServiceAPIKey, CanManageProjectMembersAndAdvisors]
-    serializer_class = ProjectMembershipSerializer
-
-    def create(self, request, *args, **kwargs):
-        # a project of another site answers a 404 before the data is checked
-        self.project = get_object_or_404(
-            models.Project.on_site, pk=self.kwargs["project_id"]
-        )
-        response = super().create(request, *args, **kwargs)
-        if not self.created:
-            # the person already held the role, nothing was created
-            response.status_code = status.HTTP_200_OK
-        return response
-
-    def perform_create(self, serializer):
-        serializer.save(project=self.project)
-        self.created = serializer.created
 
 
 class ProjectListCreate(ListCreateAPIView):
@@ -467,6 +414,180 @@ class ProjectListCreate(ListCreateAPIView):
             p.notifications = notifications.get(str(p.id), empty)
             active = bool(collaborators.get(str(p.id)))
             p.notifications["has_collaborator_activity"] = active
+
+
+class ProjectParticipantViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
+    """List, attach, update or remove the participants of a project
+
+    Participants are given by email in the url. `PATCH` replaces the `roles`
+    of a participant, no role at all removing them, and makes them the owner
+    with `is_owner`. The owner cannot be removed, nor stop being a collaborator
+    or the owner: another owner has to be given instead.
+
+    The project has to be one of the current site, and the caller needs the
+    `sites.manage_project_participants` permission on that site, and must
+    authenticate with a service API key: only bots may manage the participants of
+    a project. No site group holds the permission, it is granted per site to
+    bots.
+    """
+
+    authentication_classes = WITH_SERVICE_API_KEY
+    permission_classes = [IsServiceAPIKey, CanManageProjectParticipants]
+    # JSON only: a form cannot tell an empty list of roles from no roles at all
+    parser_classes = [JSONParser]
+    serializer_class = ProjectParticipantSerializer
+    lookup_field = "email"
+    lookup_value_regex = "[^/]+"
+
+    project: models.Project
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        # a project of another site answers a 404 before the data is checked
+        self.project = get_object_or_404(
+            models.Project.on_site, pk=self.kwargs["project_id"]
+        )
+
+    def get_object(self) -> tuple[User, list[str]]:
+        user = validate_and_get_human_for_site(
+            self.kwargs["email"].lower(), self.request.site
+        )
+
+        roles = get_roles(user, self.project, self.request.site)
+        if not roles:
+            raise Http404
+
+        return user, roles
+
+    @extend_schema(responses=ProjectParticipantSerializer(many=True))
+    def list(self, request, *args, **kwargs):
+        participants = {}
+
+        for membership in self.project.projectmember_set.select_related(
+            "member"
+        ).order_by("-is_owner"):
+            participants[membership.member] = {
+                "user": membership.member,
+                "email": membership.member.email,
+                "roles": ["COLLABORATOR"],
+                "is_owner": membership.is_owner,
+            }
+
+        advisors_link = self.project.switchtender_sites.on_site().select_related(
+            "switchtender"
+        )
+        for advisor_link in advisors_link:
+            # adds if does not exist - to avoid duplicates with members
+            participant = participants.setdefault(
+                advisor_link.switchtender,
+                {
+                    "user": advisor_link.switchtender,
+                    "email": advisor_link.switchtender.email,
+                    "roles": [],
+                    "is_owner": False,
+                },
+            )
+            participant["roles"].append("ADVISOR")
+
+        participants = sorted(
+            participants.values(),
+            key=lambda p: (not p["is_owner"], p["user"].username),
+        )  # todo refactor with queries
+
+        serializer = self.get_serializer(participants, many=True)
+        return Response(serializer.data)
+
+    def create(self, request, *args, **kwargs):
+        response = super().create(request, *args, **kwargs)
+        if not self.created:
+            # the person already held the roles, nothing was created
+            response.status_code = status.HTTP_200_OK
+        return response
+
+    def perform_create(self, serializer):
+        # the serializer takes the project from the view
+        serializer.save()
+        self.created = serializer.created
+
+    @extend_schema(responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        user, _ = self.get_object()
+
+        if user == self.project.owner:
+            raise ValidationError(
+                {"email": "The owner of a project cannot be removed."}
+            )
+
+        remove_participant(user, self.project, self.request.site)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    JOINED_VERBS = ProjectParticipantSerializer.JOINED_VERBS
+
+    def _update_owner_if_needed(self, user, should_be_owner):
+        if should_be_owner:
+            change = set_owner(user, self.project)
+            if change:
+                action.send(
+                    sender=user,
+                    verb=verbs.Project.NEW_OWNER,
+                    action_object=self.project,
+                    target=self.project,
+                )
+
+    def _update_roles(self, user, old_roles, new_roles, site):
+        for role in set(old_roles) - set(new_roles):
+            remove_role(user, self.project, role, site)
+
+        for role in set(new_roles) - set(old_roles):
+            changed = assign_role(user, self.project, role, site)
+            if changed:
+                action.send(
+                    user,
+                    verb=self.JOINED_VERBS[role],
+                    action_object=self.project,
+                    target=self.project,
+                )
+
+    @transaction.atomic
+    def partial_update(self, request, *args, **kwargs):
+        user, old_roles = self.get_object()
+        is_owner = user == self.project.owner
+
+        input_serializer = self.get_serializer(data=request.data, partial=True)
+        input_serializer.is_valid(raise_exception=True)
+        new_roles = input_serializer.validated_data.get("roles", old_roles)
+        new_is_owner = input_serializer.validated_data.get("is_owner", is_owner)
+
+        # validate configuration
+        if is_owner and not new_is_owner:
+            raise ValidationError(
+                {"is_owner": "Cannot remove owner. You must assign a new one instead."}
+            )
+
+        if is_owner and "COLLABORATOR" not in new_roles:
+            raise ValidationError(
+                {"roles": "The owner of a project cannot stop being a collaborator."}
+            )
+
+        if new_is_owner and "COLLABORATOR" not in new_roles:
+            # the owner is always a collaborator
+            new_roles = [*new_roles, "COLLABORATOR"]
+
+        self._update_owner_if_needed(user, new_is_owner)
+        self._update_roles(user, old_roles, new_roles, request.site)
+
+        if not new_roles:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        serializer = self.get_serializer(
+            {
+                "email": user.email,
+                "roles": get_roles(user, self.project, request.site),
+                "is_owner": new_is_owner,
+            }
+        )
+        return Response(serializer.data)
 
 
 ########################################################################
@@ -739,20 +860,13 @@ class TopicViewSet(viewsets.ReadOnlyModelViewSet):
 # /projects/status/:X (PATCH => "status")
 
 
-class IsProjectLister(permissions.BasePermission):
-    """Advisors and staff of the site, who may list its projects"""
-
-    def has_permission(self, request, view):
-        return has_perm(request.user, "sites.list_projects", request.site)
-
-
 class ProjectSiteViewSet(viewsets.GenericViewSet):
     """
     API endpoint for listing project state relative to a site
     """
 
     serializer_class = ProjectSiteSerializer
-    permission_classes = [permissions.IsAuthenticated, IsProjectLister]
+    permission_classes = [permissions.IsAuthenticated, CanListProjects]
 
     def get_queryset(self):
         qs = models.ProjectSite.objects.filter(site=self.request.site)

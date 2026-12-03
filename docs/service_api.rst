@@ -87,7 +87,7 @@ Give the bot an object permission on the site:
 
     from guardian.shortcuts import assign_perm
 
-    assign_perm("sites.manage_project_members_advisors", bot, site)
+    assign_perm("sites.manage_project_participants", bot, site)
 
 A global permission would apply to every site, so it is refused for bots. The
 key and the permission are both per site: a bot working on two sites needs both
@@ -109,22 +109,23 @@ Declare one permission per action in ``create_site_permissions``, in
 .. code-block:: python
 
     auth_models.Permission.objects.get_or_create(
-        codename="manage_project_members_advisors",
-        name="Can add members to projects for site",
+        codename="manage_project_participants",
+        name="Can manage the participants of projects for site",
         content_type=site_ct,
     )
 
 If only bots may do it, leave it out of ``SITE_GROUP_PERMISSIONS``: no human
 group should hold it.
 
-Then write one plain permission class, next to the views:
+Then write one plain permission class, in
+``recoco/apps/projects/permissions.py``:
 
 .. code-block:: python
 
-    class CanManageProjectMembers(permissions.BasePermission):
+    class CanManageProjectParticipants(permissions.BasePermission):
         def has_permission(self, request, view):
             return has_perm(
-                request.user, "sites.manage_project_members_advisors", request.site
+                request.user, "sites.manage_project_participants", request.site
             )
 
 When handling an existing object, always check against ``request.site``. ``has_perm`` trusts the object it is
@@ -139,7 +140,7 @@ given, and passing an object of another site can wrongly grant access.
         """Add a member to a project of the current site"""
 
         authentication_classes = WITH_SERVICE_API_KEY
-        permission_classes = [IsServiceAPIKey, CanManageProjectMembers]
+        permission_classes = [IsServiceAPIKey, CanManageProjectParticipants]
         serializer_class = ProjectMemberSerializer
 
         def perform_create(self, serializer):
@@ -157,7 +158,7 @@ given, and passing an object of another site can wrongly grant access.
     person, as site admins hold every permission of their site and superusers
     hold them all.
 
-``CanManageProjectMembers``
+``CanManageProjectParticipants``
     What the bot is *allowed to do*. ``IsServiceAPIKey`` is not enough: any key
     of the site would go through.
 
@@ -172,7 +173,7 @@ For a function view:
 
     @api_view(["POST"])
     @authentication_classes(WITH_SERVICE_API_KEY)
-    @permission_classes([IsServiceAPIKey, CanManageProjectMembers])
+    @permission_classes([IsServiceAPIKey, CanManageProjectParticipants])
     def project_member_create(request, project_id): ...
 
 3. The serializer
@@ -210,7 +211,7 @@ In ``recoco/rest_api/urls.py``:
     path(
         "projects/<int:project_id>/members/",
         projects_rest.ProjectMemberCreate.as_view(),
-        name="projects-members-advisors-create",
+        name="projects-members-create",
     ),
 
 
@@ -299,10 +300,10 @@ test grants one.
         bot_client, service_account, current_site, make_project
     ):
         project = make_project(site=current_site)
-        assign_perm("sites.manage_project_members_advisors", service_account, current_site)
+        assign_perm("sites.manage_project_participants", service_account, current_site)
 
         response = bot_client.post(
-            reverse("projects-members-advisors-create", args=[project.pk]),
+            reverse("projects-members-create", args=[project.pk]),
             data={"email": "jane@example.com"},
         )
 

@@ -122,6 +122,12 @@ router.register(
     basename="api-addressbook-contact",
 )
 
+router.register(
+    r"projects/(?P<project_id>\d+)/participants",
+    projects_rest.ProjectParticipantViewSet,
+    basename="projects-participants",
+)
+
 
 api_urls = [
     path(
@@ -133,11 +139,6 @@ api_urls = [
         "projects/",
         projects_rest.ProjectListCreate.as_view(),
         name="projects-list",
-    ),
-    path(
-        "projects/<int:project_id>/members-advisors/",
-        projects_rest.ProjectMembershipOrAdvisorCreate.as_view(),
-        name="projects-members-advisors-create",
     ),
     # path(
     #     "projects/my_departments",
