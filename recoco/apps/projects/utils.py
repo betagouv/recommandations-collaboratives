@@ -11,7 +11,6 @@ created: <2021-09-13 lun. 15:38>
 import uuid
 from typing import TYPE_CHECKING
 
-from actstream import action
 from django.contrib.auth import models as auth_models
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
@@ -26,7 +25,6 @@ from notifications import models as notifications_models
 from notifications.signals import notify
 
 from recoco import utils as uv_utils
-from recoco import verbs
 
 from . import models
 
@@ -94,22 +92,6 @@ def set_owner(user, project):
 
         project.phone = user.profile.phone_no
         project.save()
-
-    action.send(
-        sender=user,
-        verb=verbs.Project.NEW_OWNER,
-        action_object=project,
-        target=project,
-    )
-
-    notification = {
-        "sender": user,
-        "verb": verbs.Project.NEW_OWNER,
-        "action_object": project,
-        "target": project,
-    }
-    notify_advisors_of_project(project, notification)
-    notify_members_of_project(project, notification)
 
     return True
 
@@ -235,14 +217,14 @@ def delete_project_notifications(user, project):
 
 @transaction.atomic
 def remove_collaborator(user, project):
-    """Remove a collaborator from a project, along with her notifications"""
+    """Remove a collaborator from a project, along with their notifications"""
     unassign_collaborator(user, project)
     delete_project_notifications(user, project)
 
 
 @transaction.atomic
 def remove_advisor(user, project, site):
-    """Remove an advisor from a project, along with her notifications and
+    """Remove an advisor from a project, along with their notifications and
     dashboard entry"""
     unassign_advisor(user, project, site)
     delete_project_notifications(user, project)
@@ -259,44 +241,44 @@ def remove_participant(user, project, site):
 
 
 def assign_role(user, project, role, site):
-    """Attach someone to a project with the given invite role
+    """Attach someone to a project with the given role
 
     Return whether the person just got the role.
     """
     if role == "COLLABORATOR":
         return assign_collaborator(user, project)
-    elif role == "SWITCHTENDER":
+    elif role == "ADVISOR":
         return assign_advisor(user, project, site=site)
     else:
-        raise ValueError(f"Unhandled invite role '{role}'")
+        raise ValueError(f"Unhandled role '{role}'")
 
 
 def get_roles(user, project, site):
-    """Return the invite roles someone holds on a project, for the given site"""
+    """Return the roles someone holds on a project, for the given site"""
     roles = []
 
     if project.projectmember_set.filter(member=user).exists():
         roles.append("COLLABORATOR")
 
     if project.switchtender_sites.filter(site=site, switchtender=user).exists():
-        roles.append("SWITCHTENDER")
+        roles.append("ADVISOR")
 
     return roles
 
 
 @transaction.atomic
 def remove_role(user, project, role, site):
-    """Remove one invite role of someone on a project, keeping the others
+    """Remove one role of someone on a project, keeping the others
 
     Roles share permissions, hence those of the remaining roles are assigned
     again once the given one is removed.
     """
     if role == "COLLABORATOR":
         remove_collaborator(user, project)
-    elif role == "SWITCHTENDER":
+    elif role == "ADVISOR":
         remove_advisor(user, project, site)
     else:
-        raise ValueError(f"Unhandled invite role '{role}'")
+        raise ValueError(f"Unhandled role '{role}'")
 
     for remaining_role in get_roles(user, project, site):
         assign_role(user, project, remaining_role, site)
@@ -304,7 +286,7 @@ def remove_role(user, project, role, site):
 
 @transaction.atomic
 def change_role(user, project, role, site):
-    """Make someone hold only the given invite role on a project
+    """Make someone hold only the given role on a project
 
     Removing a role may remove permissions shared with the new one, hence all
     of them are removed before assigning the new one.

@@ -41,6 +41,7 @@ from ..utils import (
     get_advising_context_for_project,
     is_regional_actor_for_project,
     notify_advisors_of_project,
+    notify_members_of_project,
     refresh_user_projects_in_session,
     remove_advisor,
     remove_collaborator,
@@ -285,7 +286,23 @@ def promote_collaborator_as_referent(request, project_id, user_id=None):
         # user is not on current site
         raise Http404()
 
-    set_owner(user, project)
+    changed = set_owner(user, project)
+    if changed:
+        action.send(
+            sender=user,
+            verb=verbs.Project.NEW_OWNER,
+            action_object=project,
+            target=project,
+        )
+
+        notification = {
+            "sender": user,
+            "verb": verbs.Project.NEW_OWNER,
+            "action_object": project,
+            "target": project,
+        }
+        notify_advisors_of_project(project, notification)
+        notify_members_of_project(project, notification)
 
     return redirect(reverse("projects-project-administration", args=[project_id]))
 
@@ -303,7 +320,7 @@ def promote_collaborator_as_advisor(request, project_id, user_id=None):
         # user is not on current site
         raise Http404()
 
-    change_role(user, project, "SWITCHTENDER", request.site)
+    change_role(user, project, "ADVISOR", request.site)
 
     return redirect(reverse("projects-project-administration", args=[project_id]))
 

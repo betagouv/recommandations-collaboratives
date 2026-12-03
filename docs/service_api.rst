@@ -110,14 +110,15 @@ Declare one permission per action in ``create_site_permissions``, in
 
     auth_models.Permission.objects.get_or_create(
         codename="manage_project_participants",
-        name="Can add members to projects for site",
+        name="Can manage the participants of projects for site",
         content_type=site_ct,
     )
 
 If only bots may do it, leave it out of ``SITE_GROUP_PERMISSIONS``: no human
 group should hold it.
 
-Then write one plain permission class, next to the views:
+Then write one plain permission class, in
+``recoco/apps/projects/permissions.py``:
 
 .. code-block:: python
 
@@ -210,7 +211,7 @@ In ``recoco/rest_api/urls.py``:
     path(
         "projects/<int:project_id>/members/",
         projects_rest.ProjectMemberCreate.as_view(),
-        name="projects-members-advisors-create",
+        name="projects-members-create",
     ),
 
 
@@ -302,7 +303,7 @@ test grants one.
         assign_perm("sites.manage_project_participants", service_account, current_site)
 
         response = bot_client.post(
-            reverse("projects-members-advisors-create", args=[project.pk]),
+            reverse("projects-members-create", args=[project.pk]),
             data={"email": "jane@example.com"},
         )
 
