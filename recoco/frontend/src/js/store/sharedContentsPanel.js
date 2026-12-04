@@ -97,12 +97,6 @@ Alpine.store('sharedContentsPanel', {
     this.draftRecommendations = draftRecommendations;
   },
 
-  removeDraftRecommendation(recommendationId) {
-    this.draftRecommendations = this.draftRecommendations.filter(
-      (draft) => draft.id !== recommendationId
-    );
-  },
-
   async moveDraftRecommendation(direction, recommendation) {
     const indexRecommendation = this.draftRecommendations.findIndex(
       (x) => x.id == recommendation.id
