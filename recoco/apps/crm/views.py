@@ -1347,18 +1347,17 @@ def resource_list(request):
 
     departments = list(geomatics.Department.objects.values("code", "name"))
 
-    categories = list(Category.on_site.values("id", "name").order_by("name"))
+    category_options = list(Category.on_site.order_by("name").values_list("id", "name"))
 
-    # Tri ressource : date création (défaut), nombre d'utilisation, date d'expiration
     sort_options = [
-        ("-created_at", "Date de création (plus récente en première)"),
-        ("created_at", "Date de création (plus ancienne en première)"),
-        ("-date", "Nombre d'utilisation (plus utilisée en première)"),
-        ("date", "Nombre d'utilisation (moins utilisée en première)"),
-        ("-date", "Date d'expiration (plus récente en première)"),
-        ("date", "Date d'expiration (plus ancienne en première)"),
+        ("-created_on", "Date de création (plus récente en première)"),
+        ("created_on", "Date de création (plus ancienne en première)"),
+        ("-nb_uses", "Nombre d'utilisation (plus utilisée en première)"),
+        ("nb_uses", "Nombre d'utilisation (moins utilisée en première)"),
+        ("-expires_on", "Date d'expiration (plus récente en première)"),
+        ("expires_on", "Date d'expiration (plus ancienne en première)"),
     ]
-    default_sort = "-created_at"
+    default_sort = "-created_on"
 
     status_options = [
         ("0", "Brouillon"),
@@ -1368,7 +1367,7 @@ def resource_list(request):
 
     context = {
         "departments": departments,
-        "categories": categories,
+        "category_options": category_options,
         "sort_options": sort_options,
         "default_sort": default_sort,
         "status_options": status_options,

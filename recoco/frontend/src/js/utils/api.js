@@ -252,11 +252,13 @@ export function resourcesUrl({
   status = [],
   limit = 50,
   offset = 0,
+  ordering = '',
 } = {}) {
   const params = new URLSearchParams();
   if (search) params.set('search', search);
   if (limit) params.set('limit', limit);
   if (offset) params.set('offset', offset);
+  if (ordering) params.set('ordering', ordering);
   // category is multi-value: ?category=1&category=2
   if (category) {
     category.forEach((c) => {
