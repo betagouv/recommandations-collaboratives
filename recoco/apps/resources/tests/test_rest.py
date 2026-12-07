@@ -7,6 +7,7 @@ authors: sebastien.reuiller@beta.gouv.fr
 created: 2024-02-05 17:11:56 CEST
 """
 
+import datetime
 import json
 
 import pytest
@@ -14,6 +15,7 @@ from django.contrib.auth import models as auth_models
 from django.contrib.sites.models import Site
 from django.contrib.sites.shortcuts import get_current_site
 from django.urls import reverse
+from django.utils import timezone
 from guardian.shortcuts import assign_perm
 from model_bakery.recipe import Recipe, baker
 
@@ -653,6 +655,49 @@ def test_search_resources_combined_with_filters(request, api_client):
     results = response.data["results"]
     assert len(results) == 1
     assert results[0]["title"] == "Urbanisme durable"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "ordering, expected_titles",
+    [
+        ("created_on", ["first", "second", "third"]),
+        ("-created_on", ["third", "second", "first"]),
+        ("nb_uses", ["second", "third", "first"]),
+        ("-nb_uses", ["first", "third", "second"]),
+        ("expires_on", ["third", "first", "second"]),
+        ("-expires_on", ["second", "first", "third"]),
+        # not allowed or unknown fields are ignored: default ordering applies
+        ("title", ["third", "second", "first"]),
+        ("unknown_field", ["third", "second", "first"]),
+    ],
+)
+def test_resource_list_ordering(request, api_client, ordering, expected_titles):
+    site = get_current_site(request)
+
+    # each field yields a different order so that the test cannot pass by chance
+    for title, year, nb_uses, expires_year in [
+        ("second", 2022, 0, 2032),
+        ("third", 2023, 1, 2030),
+        ("first", 2021, 2, 2031),
+    ]:
+        resource = Recipe(
+            models.Resource,
+            sites=[site],
+            status=models.Resource.PUBLISHED,
+            title=title,
+            created_on=timezone.make_aware(datetime.datetime(year, 1, 1)),
+            expires_on=datetime.date(expires_year, 1, 1),
+        ).make()
+        # model_bakery creates one object when _quantity=0, hence the loop
+        for _ in range(nb_uses):
+            Recipe(task_models.Task, resource=resource, site=site).make()
+
+    url = reverse("resources-list")
+    response = api_client.get(url, {"ordering": ordering})
+
+    assert response.status_code == 200
+    assert [r["title"] for r in response.data["results"]] == expected_titles
 
 
 class TestRessourceAddonViewSet:
