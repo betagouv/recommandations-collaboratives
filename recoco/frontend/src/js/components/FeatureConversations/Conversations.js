@@ -459,16 +459,12 @@ Alpine.data('Conversations', (projectId, currentUserId) => ({
         ...messageResponse.data.message,
         type: 'message',
       });
+      await Alpine.store('tasksData').loadTasks();
       // extract shared contents
       await this.extractSharedContents();
       this.scrollToNewMessage();
       // Update counts
-      this.countOf.tasks += 1;
-      this.countOf.draft_recommendations -= 1;
-      // Delete the draft recommendation from the tasks list
-      this.$store.sharedContentsPanel.removeDraftRecommendation(
-        recommendation.id
-      );
+      this.updateCountOfElementsInDiscussion(messageResponse.data.message);
     } catch (error) {
       throw new Error('Failed to publish draft recommendation', error);
     } finally {
