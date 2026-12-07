@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import api, { projectsUrl } from '../../utils/api';
 import { ToastType } from '../../models/toastType';
 import { ProjectStatus } from '../../models/projectStatus.enum';
+import { isEmpty } from 'lodash';
 
 Alpine.data('ProjectListCrm', (regions) => ({
   dataLoaded: false,
@@ -85,7 +86,9 @@ Alpine.data('ProjectListCrm', (regions) => ({
   get isSearchPristine() {
     return this.backendSearch.searchText == '' &&
     (this.backendSearch.searchDepartment.length == 0 || this.backendSearch.searchDepartment.length == this.regionDepartments.length) &&
-    this.backendSearch.searchStatus.length == 0;
+    this.backendSearch.searchStatus.length == 0
+    // Plugin purpose
+    && (this.backendSearch.pluginFilters == undefined || isEmpty(this.backendSearch.pluginFilters) );
   },
   async init() {
     const projectsResponse = await this.getProjects();
@@ -165,6 +168,15 @@ Alpine.data('ProjectListCrm', (regions) => ({
         this.badges.push({ value: ProjectStatus[statut].text, type: 'searchStatus'})
       });
     }
+    // Plugin purpose
+    if(!isEmpty(this.backendSearch.pluginFilters)) {
+      for (const filter in this.backendSearch.pluginFilters) {
+        if (!Object.hasOwn(this.backendSearch.pluginFilters, filter)) continue;
+
+        const element = this.backendSearch.pluginFilters[filter];
+        this.badges.push({ value: element, type: 'searchPluginFilter'})
+      }
+    }
   },
 
   onClickBadgeRemoveFilter(badge) {
@@ -182,6 +194,10 @@ Alpine.data('ProjectListCrm', (regions) => ({
       case 'searchStatus':
         this.backendSearch.searchStatus = [];
         break;
+      // Plugin purpose
+      case 'searchPluginFilter':
+        this.backendSearch.pluginFilters = {};
+        break;
     }
     this.onSearch();
 
@@ -192,13 +208,11 @@ Alpine.data('ProjectListCrm', (regions) => ({
    */
   async savePluginFilter(event) {
     if (!event.detail) return;
-
     this.backendSearch.pluginFilters = {
       ...this.backendSearch.pluginFilters,
       ...event.detail,
     };
-    const projects = await this.handleProjectSearch();
-    this.updateProjectListAndPagination(projects);
+    this.onSearch();
   },
 
   /************************

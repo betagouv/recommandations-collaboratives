@@ -51,7 +51,9 @@
                 <!-- Second filter line (displayed on demand)-->
                 <div class="project-list-crm__filters-section" x-show="$store.moreFilterBtn.isAllFilterVisible">
                     <!-- Plugin filter -->
-                    {% for filter_html in plugin_filters %}{{ filter_html }}{% endfor %}
+                    <div class="fr-mr-2w">
+                        {% for filter_html in plugin_filters %}{{ filter_html }}{% endfor %}
+                    </div>
 
                     <!-- Department filter -->
                     {% include "projects/project/fragments/departments_selector/departments_selector.html" with label="Projets de mon territoire" label_filter="Localisation :" filter_by_regions=True zone_objects="regions" select_all=True extra_classes="font-size-14px" %}
