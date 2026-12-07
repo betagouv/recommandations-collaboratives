@@ -1349,9 +1349,29 @@ def resource_list(request):
 
     categories = list(Category.on_site.values("id", "name").order_by("name"))
 
+    # Tri ressource : date création (défaut), nombre d'utilisation, date d'expiration
+    sort_options = [
+        ("-created_at", "Date de création (plus récente en première)"),
+        ("created_at", "Date de création (plus ancienne en première)"),
+        ("-date", "Nombre d'utilisation (plus utilisée en première)"),
+        ("date", "Nombre d'utilisation (moins utilisée en première)"),
+        ("-date", "Date d'expiration (plus récente en première)"),
+        ("date", "Date d'expiration (plus ancienne en première)"),
+    ]
+    default_sort = "-created_at"
+
+    status_options = [
+        ("0", "Brouillon"),
+        ("1", "À relire"),
+        ("2", "Publié"),
+    ]
+
     context = {
         "departments": departments,
         "categories": categories,
+        "sort_options": sort_options,
+        "default_sort": default_sort,
+        "status_options": status_options,
     }
 
     return render(request, "crm/resource_list.html", context)
