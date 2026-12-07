@@ -50,7 +50,7 @@ def create_site_permissions(sender, **kwargs):
 
 
 class OrganizationGroup(TimeStampedModel):
-    name = models.CharField(max_length=90, verbose_name="Nom")
+    name = models.CharField(max_length=150, verbose_name="Nom")
 
     class Meta:
         verbose_name = "Groupement d'organisations"
