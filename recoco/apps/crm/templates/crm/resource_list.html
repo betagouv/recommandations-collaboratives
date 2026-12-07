@@ -64,9 +64,7 @@
                 <!-- Second filter line (displayed on demand)-->
                 <div class="resource-list-crm__filters-section" x-show="$store.moreFilterBtn.isAllFilterVisible">
                     <!-- Category filter -->
-                    <div>
-                        {% include "fragments/filter_generic.html" with label="Catégorie" queryparam="searchCategory" default_option="Toutes les catégories" a11y_label="Sélectionnez une catégorie pour filtrer les ressources" rounded_version=True values=category_options js_activate=True x_model="backendSearch.searchCategory" on_change="saveSelectedFilter($event.target.value ? [$event.target.value] : [], 'searchCategory')" extra_classes="fr-select-group--sm" %}
-                    </div>
+                    {% include "fragments/filter_generic.html" with label="Catégorie" queryparam="searchCategory" default_option="Toutes les catégories" a11y_label="Sélectionnez une catégorie pour filtrer les ressources" rounded_version=True values=category_options js_activate=True x_model="backendSearch.searchCategory" on_change="saveSelectedFilter($event.target.value ? [$event.target.value] : [], 'searchCategory')" extra_classes="fr-select-group--sm" %}
 
                     <!-- Status filter -->
                     <div class="fr-ml-2w">
