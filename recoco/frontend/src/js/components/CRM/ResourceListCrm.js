@@ -8,14 +8,14 @@ Alpine.data('ResourceListCrm', (departments, categories) => ({
   resourcesToDisplay: [],
   resourcesTotal: 0,
   departments: JSON.parse(departments.textContent),
-  categories: JSON.parse(categories.textContent),
-  categoryOptions: [],
+  categoriesMap: Object.fromEntries(JSON.parse(categories.textContent)),
   territorySelectAll: true,
   backendSearch: {
     searchText: '',
     searchDepartment: [],
     searchStatus: [],
     searchCategory: [],
+    ordering: '',
   },
   searchText: '',
   pagination: {
@@ -23,6 +23,7 @@ Alpine.data('ResourceListCrm', (departments, categories) => ({
     limit: 20,
     total: 0,
   },
+  badges: [],
   options: [
     {
       value: 0,
@@ -45,16 +46,18 @@ Alpine.data('ResourceListCrm', (departments, categories) => ({
     },
   ],
   displayResourceIndex: false,
+  get isSearchPristine() {
+    return (
+      this.backendSearch.searchText == '' &&
+      this.backendSearch.searchStatus.length == 0 &&
+      this.backendSearch.searchCategory.length == 0
+    );
+  },
   async init() {
     this.departmentsMap = this.departments.reduce((acc, department) => {
       acc[department.code] = department.name;
       return acc;
     }, {});
-    this.categoryOptions = (this.categories || []).map((cat) => ({
-      value: cat.id,
-      text: cat.name,
-      search: cat.name,
-    }));
 
     const resourcesResponse = await this.getResources();
     this.resources.push([...resourcesResponse.results]);
@@ -77,16 +80,42 @@ Alpine.data('ResourceListCrm', (departments, categories) => ({
     this.pagination.total = Math.ceil(resources.count / this.pagination.limit);
   },
 
-  async saveSelectedFilter(event, key) {
-    if (!event.detail) return;
-
-    this.backendSearch[key] = [...event.detail];
-    const resources = await this.handleResourceSearch();
-    this.updateResourceListAndPagination(resources);
+  async saveSelectedFilter(event, filterName) {
+    this.backendSearch[filterName] = event;
+    this.onSearch();
   },
   async onSearch() {
     const resources = await this.handleResourceSearch();
+    this.buildSearchSummaryBadge();
     this.updateResourceListAndPagination(resources);
+  },
+
+  buildSearchSummaryBadge() {
+    this.badges = [];
+    if (this.backendSearch.searchText !== '') {
+      this.badges.push({ value: this.backendSearch.searchText, type: 'searchText' });
+    }
+    this.backendSearch.searchCategory.forEach((categoryId) => {
+      this.badges.push({ value: this.categoriesMap[categoryId] || categoryId, type: 'searchCategory' });
+    });
+    this.backendSearch.searchStatus.forEach((status) => {
+      this.badges.push({ value: this.resourceStatusLabel(Number(status)), type: 'searchStatus' });
+    });
+  },
+
+  onClickBadgeRemoveFilter(badge) {
+    switch (badge.type) {
+      case 'searchText':
+        this.backendSearch.searchText = '';
+        break;
+      case 'searchCategory':
+        this.backendSearch.searchCategory = [];
+        break;
+      case 'searchStatus':
+        this.backendSearch.searchStatus = [];
+        break;
+    }
+    this.onSearch();
   },
   async handleResourceSearch() {
     try {
@@ -128,6 +157,7 @@ Alpine.data('ResourceListCrm', (departments, categories) => ({
           search: this.backendSearch.searchText,
           status: this.backendSearch.searchStatus,
           category: this.backendSearch.searchCategory,
+          ordering: this.backendSearch.ordering,
         })
       );
       return response.data;

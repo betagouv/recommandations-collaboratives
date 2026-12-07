@@ -28,11 +28,10 @@
              class="fr-p-0">{% include "tools/breadcrumb.html" %}</div>
     {% endif %}
     {{ departments|json_script:"departmentsArray" }}
-    {{ categories|json_script:"categoriesArray" }}
-    <span x-text="departmentsArray.textContent"></span>
+    {{ category_options|json_script:"categoriesArray" }}
     <div x-data="Crm({{ request.site.id }})" class="d-flex fr-px-0 crm crm-list-scroll">
         <div x-data="ResourceListCrm(departmentsArray, categoriesArray)"
-             class="w-100 d-flex flex-column justify-content-start resource-list-crm">
+             class="w-100 d-flex flex-column justify-content-start list-crm">
             <h1 class="fr-h3 fr-px-5v fr-pt-1w">
                 <!-- Result number -->
                 Liste des ressources <span x-text="resourcesCountLabel()" x-show="dataLoaded"></span>
@@ -41,69 +40,47 @@
                 <div class="d-flex align-items-center" x-transition.opacity.duration.500ms>
                     <span class="resource-list-crm__resources-count-label" x-show="!dataLoaded">Chargement</span>
                 </div>
-                {% comment %} <div class="w-100 position-relative">
-                    {% include "projects/project/fragments/search_bar.html" with on_search="onSearch" x_model="backendSearch.searchText" placeholder="Rechercher parmi les ressources" show_search_button=True %}
-                </div> {% endcomment %}
-                <div class="d-flex align-items-center w-100"
-                     @multi-select-change.stop="saveSelectedFilter($event, 'searchCategory')"
-                     x-data="{ selected: [] }">
-                    <label class="filter__label">Catégorie:</label>
-                    {% include "tools/multi_select.html" with element_id="categoryMultiSelect" options_var="categoryOptions" %}
-                </div>
-                <div class="d-flex align-items-center w-100"
-                     @multi-select-change.stop="saveSelectedFilter($event, 'searchStatus')"
-                     x-data="{ selected: [] }">
-                    <label class="filter__label">Statut:</label>
-                    {% include "tools/multi_select.html" %}
-                </div>
-                <a href="{% url 'crm-resource-list' %}"
-                   class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-refresh-line fr-btn--icon-left text-nowrap"
-                   title="Réinitialiser la recherche et les filtres"
-                   data-test-id="reset-filters">Réinitialiser</a>
-                {% comment %} TODO Add CSV download button with backend functionnality {% endcomment %}
-                {% comment %} <button class="fr-btn fr-btn--sm no-wrap" title="Télécharger en CSV">🚧Télécharger en CSV</button> {% endcomment %}
-                <a href="{% url 'resources-resource-create' %}"
-                   class="fr-btn fr-btn--sm fr-btn--primary no-wrap"
-                   title="Créer une ressource">Créer une ressource</a>
-            </div>
-
-            <div class="resource-list-crm__filters fr-px-5v fr-pb-5v">
-                <!-- TODO First filter line -->
+                <!-- First filter line -->
                 <div class="resource-list-crm__filters-section justify-content-between">
                     <div class="d-flex w-75">
                         <!-- Search bar -->
                         <div class="w-40 position-relative">
                             {% include "projects/project/fragments/search_bar.html" with on_search="onSearch" x_model="backendSearch.searchText" placeholder="Rechercher parmi les ressources" show_search_button=True %}
                         </div>
-                        <!-- TODO Sort selector -->
+                        <!-- Sort selector -->
                         <div class="fr-ml-2w">
                             {% include "fragments/filter_generic.html" with label="Trier par" queryparam="ordering" current_value=default_sort a11y_label="Sélectionnez un mode de tri pour les ressources" values=sort_options js_activate=True x_model="backendSearch.ordering" on_change="saveSelectedFilter($event.target.value, 'ordering')" extra_classes="fr-select-group--sm" %}
                         </div>
                     </div>
-
-                    <!--  More filter button -->
-                    {% include "fragments/more_filter_btn.html" %}
+                    <div class="d-flex align-items-center">
+                        <!-- More filter button -->
+                        {% include "fragments/more_filter_btn.html" %}
+                        <!-- Create resource -->
+                        <a href="{% url 'resources-resource-create' %}"
+                            class="fr-btn fr-btn--sm fr-btn--primary no-wrap fr-ml-2w"
+                            title="Créer une ressource">Créer une ressource</a>
+                    </div>
                 </div>
-                <!-- TODO Second filter line (displayed on demand)-->
+                <!-- Second filter line (displayed on demand)-->
                 <div class="resource-list-crm__filters-section" x-show="$store.moreFilterBtn.isAllFilterVisible">
-                    <!--TODO Category filter -->
-                    <div class="fr-ml-2w">
-                        {% include "fragments/filter_generic.html" with label="Statut" queryparam="searchStatus" default_option="Tous les statuts" a11y_label="Sélectionnez un type de statut pour filtrer les dossiers" rounded_version=True values=status_options js_activate=True x_model="backendSearch.searchStatus" on_change="saveSelectedFilter([$event.target.value], 'searchStatus')" extra_classes="fr-select-group--sm" %}
+                    <!-- Category filter -->
+                    <div>
+                        {% include "fragments/filter_generic.html" with label="Catégorie" queryparam="searchCategory" default_option="Toutes les catégories" a11y_label="Sélectionnez une catégorie pour filtrer les ressources" rounded_version=True values=category_options js_activate=True x_model="backendSearch.searchCategory" on_change="saveSelectedFilter($event.target.value ? [$event.target.value] : [], 'searchCategory')" extra_classes="fr-select-group--sm" %}
                     </div>
 
-                    <!--TODO Status filter -->
+                    <!-- Status filter -->
                     <div class="fr-ml-2w">
-                        {% include "fragments/filter_generic.html" with label="Statut" queryparam="searchStatus" default_option="Tous les statuts" a11y_label="Sélectionnez un type de statut pour filtrer les dossiers" rounded_version=True values=status_options js_activate=True x_model="backendSearch.searchStatus" on_change="saveSelectedFilter([$event.target.value], 'searchStatus')" extra_classes="fr-select-group--sm" %}
+                        {% include "fragments/filter_generic.html" with label="Statut" queryparam="searchStatus" default_option="Tous les statuts" a11y_label="Sélectionnez un type de statut pour filtrer les ressources" rounded_version=True values=status_options js_activate=True x_model="backendSearch.searchStatus" on_change="saveSelectedFilter($event.target.value ? [$event.target.value] : [], 'searchStatus')" extra_classes="fr-select-group--sm" %}
                     </div>
                 </div>
 
-                <!-- TODO Third filter line-->
+                <!-- Third filter line-->
                 <div class="resource-list-crm__filters-section">
-                    <!-- TODO Badges filter summary -->
+                    <!-- Badges filter summary -->
                     {% include "fragments/btn_badge_filter_list.html" %}
 
-                    <!-- TODO Reset filter -->
-                    <a href="{% url 'crm-project-list' %}"
+                    <!-- Reset filter -->
+                    <a href="{% url 'crm-resource-list' %}"
                         class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-refresh-line fr-btn--icon-left text-nowrap fr-ml-1w"
                         title="Réinitialiser la recherche et les filtres"
                         data-test-id="reset-filters"
