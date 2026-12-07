@@ -13,7 +13,26 @@
 {% endblock js %}
 {% block content %}
     <div class="col-8 fr-mt-3w fr-py-2w g-0 fr-mx-auto font-marianne">
-        <h2>Procédure permettant de signaler un problème de sécurité</h2>
+        <h2>Homologation de sécurité</h2>
+        <p class="fr-mt-3w fr-mb-2v">
+            Ce service a été sécurisé et homologué avec l'aide de MonServiceSécurisé :
+            un outil gratuit et 100&nbsp;% en ligne proposé par l'Agence nationale de la sécurité
+            des systèmes d'information (ANSSI) pour les entités publiques et leurs prestataires.
+        </p>
+        <ul>
+            <li>Homologation : Recommandations Collaboratives</li>
+            <li>Organisation responsable : Cerema - Direction Supports</li>
+            <li>Date d'homologation : 30/10/2026</li>
+            <li>Durée et échéance de l'homologation : 3 ans, jusqu'au 30/10/2029</li>
+        </ul>
+        <p>
+            En savoir plus sur
+            <a href="https://www.monservicesecurise.cyber.gouv.fr/"
+               target="_blank"
+               rel="noopener external"
+               title="MonServiceSécurisé - nouvelle fenêtre">MonServiceSécurisé</a>.
+        </p>
+        <h2 class="fr-mt-5w">Procédure permettant de signaler un problème de sécurité</h2>
         <p class="fr-mt-3w fr-mb-2v">
             Ce document décrit la procédure de signalement d'un problème de sécurité
             et sa gestion pour le site {{ request.site.name }},
@@ -22,7 +41,7 @@
         <h3>Signaler une faille</h3>
         <p>
             Le Cerema et l’équipe qui gère 'Recommandations-collaboratives’
-            prennent au très au sérieux la sécurité de l’application.
+            prennent très au sérieux la sécurité de l’application.
             Signalez toute faille de sécurité en envoyant un email à l'équipe,
             à : <a href="mailto:recommandations-collaboratives@beta.gouv.fr">recommandations-collaboratives@beta.gouv.fr.</a>
         </p>
