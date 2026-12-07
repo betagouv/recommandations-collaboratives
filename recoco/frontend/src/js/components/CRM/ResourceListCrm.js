@@ -143,7 +143,7 @@ Alpine.data('ResourceListCrm', (departments, categories) => ({
   /*******************
    * Display functions
    ********************/
-  resourcesCountLabel() {
+  resourcesTableCaption() {
     if (this.resourcesTotal === 0) {
       return 'Aucun résultat';
     }
@@ -152,6 +152,11 @@ Alpine.data('ResourceListCrm', (departments, categories) => ({
       return `${this.resourcesToDisplay.length} sur ${this.resourcesTotal} résultat${plural}`;
     }
     return `${this.resourcesTotal} résultat${plural}`;
+  },
+  resourcesCountLabel() {
+    if (this.resourcesTotal === 0) return 'Aucun résultat';
+    const plural = this.resourcesTotal > 1 ? 's' : '';
+    return `- ${this.resourcesTotal} ressource${plural} trouvée${plural}`;
   },
   resourceStatusLabel(status) {
     return (
