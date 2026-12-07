@@ -464,7 +464,7 @@ Alpine.data('Conversations', (projectId, currentUserId) => ({
       await this.extractSharedContents();
       this.scrollToNewMessage();
       // Update counts
-      this.countOf.tasks += 1;
+      this.updateCountOfElementsInDiscussion(messageResponse.data.message);
     } catch (error) {
       throw new Error('Failed to publish draft recommendation', error);
     } finally {
