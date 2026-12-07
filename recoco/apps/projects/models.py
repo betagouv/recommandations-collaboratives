@@ -587,7 +587,7 @@ class Project(models.Model):
 
     tags = TaggableManager(blank=True)
 
-    name = models.CharField(max_length=128, verbose_name="Nom du dossier")
+    name = models.CharField(max_length=150, verbose_name="Nom du dossier")
     phone = models.CharField(
         max_length=16, default="", blank=True, verbose_name="Téléphone"
     )  # DEPRECATED, DNU

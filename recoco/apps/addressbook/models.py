@@ -83,7 +83,7 @@ class Organization(TimeStampedModel):
     sites = models.ManyToManyField(Site, related_name="organizations")
 
     name = models.CharField(
-        max_length=90,
+        max_length=150,
         verbose_name="Nom",
         unique=True,
     )
