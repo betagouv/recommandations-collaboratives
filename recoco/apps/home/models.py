@@ -85,6 +85,12 @@ def create_site_permissions(sender, **kwargs):
         content_type=site_ct,
     )
 
+    auth_models.Permission.objects.get_or_create(
+        codename="change_projects",
+        name="Can modify all projects",
+        content_type=site_ct,
+    )
+
 
 class SiteActionManager(CurrentSiteManager, ActionManager):
     pass

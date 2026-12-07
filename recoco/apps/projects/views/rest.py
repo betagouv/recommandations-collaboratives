@@ -16,6 +16,7 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.contrib.sites.shortcuts import get_current_site
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, F, OuterRef, Prefetch, Q, QuerySet, Subquery
 from django.http import Http404
@@ -34,6 +35,7 @@ from rest_framework.views import APIView
 
 from recoco import verbs
 from recoco.apps.api_keys.authentication import WITH_SERVICE_API_KEY
+from recoco.apps.api_keys.models import ServiceAPIKey
 from recoco.apps.api_keys.permissions import IsServiceAPIKey
 from recoco.apps.conversations.permissions import BaseConversationPermission
 from recoco.apps.plugins.manager import get_site_plugin_manager
@@ -167,7 +169,17 @@ class ProjectDetail(
         p = self.get_object(project_id)
 
         # The minimal perm required to allow a PATCH
-        has_perm_or_403(request.user, "projects.change_location", p)
+        # change_projects
+
+        # todo refacto this view to use permission classes
+        api_site_perm = has_perm(
+            request.user, "sites.change_projects", request.site
+        ) and isinstance(request.auth, ServiceAPIKey)
+
+        # The minimal perm required to allow a PATCH as human user: change_projects
+        if not (has_perm(request.user, "projects.change_location", p) or api_site_perm):
+            raise PermissionDenied("L'information demandée n'est pas disponible")
+
         context = {"request": request, "view": self, "format": format}
 
         # Only advisors/observers hold `change_project` (and, together with
@@ -175,7 +187,7 @@ class ProjectDetail(
         # Collaborators, draft or not, only hold `change_location`.
         write_serializer_class = (
             UserProjectSerializer
-            if has_perm(request.user, "projects.change_project", p)
+            if has_perm(request.user, "projects.change_project", p) or api_site_perm
             else ProjectLocationSerializer
         )
         write_serializer = write_serializer_class(
