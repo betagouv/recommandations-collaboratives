@@ -131,16 +131,17 @@
                                        x-text="resource.title"></a>
                                 </td>
                                 <!-- Support organization -->
-                                <td>
+                                <td class="text-ellipsis">
                                     <span class="resource-table__resource-org-name"
-                                          x-text="resource.support_orga ?? 'Non renseigné'"></span>
+                                          :title="resource.support_orga ?? '-'"
+                                          x-text="resource.support_orga ?? '-'"></span>
                                 </td>
                                 <!-- Departments -->
                                 <td class="text-ellipsis"
                                     :title="resourceDepartmentsLabel(resource)"
                                     x-text="resourceDepartmentsLabel(resource)"></td>
                                 <!-- Category -->
-                                <td x-text="resource.category?.name ?? 'Non renseigné'"></td>
+                                <td x-text="resource.category?.name ?? '-'"></td>
                                 <!-- Expiration date -->
                                 <td :class="isResourceExpired(resource) ? 'text-danger fw-bold' : ''"
                                     :title="isResourceExpired(resource) ? 'Cette ressource a expiré' : ''">
