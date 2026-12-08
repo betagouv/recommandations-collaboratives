@@ -29,7 +29,7 @@ class Region(models.Model):
 
     country = models.ForeignKey(
         "Country",
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="regions",
         null=True,
         blank=True,
