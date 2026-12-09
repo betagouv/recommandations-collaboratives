@@ -385,6 +385,12 @@ def add_surrogate_pks(apps, schema_editor):
         promote_id_to_pk(cursor, "geomatics_region")
         promote_id_to_pk(cursor, "geomatics_department")
 
+        # `code` is a plain CharField now: drop the LIKE indexes it had as a
+        # primary key (a model-built schema doesn't have them). The match is
+        # on "(code varchar_pattern_ops)" so country_id's one is untouched.
+        drop_pattern_ops_indexes(cursor, "geomatics_region", "code")
+        drop_pattern_ops_indexes(cursor, "geomatics_department", "code")
+
         # 3. Composite uniqueness matching the new Meta.unique_together.
         cursor.execute(
             "ALTER TABLE geomatics_region ADD CONSTRAINT geomatics_region_country_code_uniq "
@@ -462,6 +468,12 @@ def remove_surrogate_pks(apps, schema_editor):
 
         demote_id_from_pk(cursor, "geomatics_department")
         demote_id_from_pk(cursor, "geomatics_region")
+
+        # `code` is the primary key again: restore the LIKE index Django
+        # created for it, under its original name.
+        for table in ("geomatics_department", "geomatics_region"):
+            name = schema_editor._create_index_name(table, ["code"], suffix="_like")
+            cursor.execute(f"CREATE INDEX {name} ON {table} (code varchar_pattern_ops)")
 
 
 class Migration(migrations.Migration):
