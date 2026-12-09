@@ -40,7 +40,7 @@
             {% if resource.departments.all %}
                 <span class="card-resource__footer--label fr-icon-target-line fr-icon--sm fr-btn--icon-left">
                     {% for dept in resource.departments.all %}
-                        {{ dept.pk }}{% if not forloop.last %}, {% endif %}
+                        {{ dept.code }}{% if not forloop.last %}, {% endif %}
                     {% endfor %}
                 </span>
             {% endif %}
