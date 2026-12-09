@@ -2,6 +2,7 @@
 from actstream.models import Action
 from django.contrib.auth.models import User
 from django.db import models, transaction
+from drf_spectacular.utils import OpenApiTypes, extend_schema_field
 from rest_framework import serializers
 from rest_polymorphic.serializers import PolymorphicSerializer
 
@@ -212,8 +213,11 @@ class ActivityTaskSerializer(serializers.ModelSerializer):
     feed_label = serializers.ReadOnlyField()
 
 
+@extend_schema_field(OpenApiTypes.OBJECT)
 class GenericRelatedField(serializers.Field):
-    # Plugins register their own models here (see plugin AppConfig.ready())
+    """Serializer field mapping generic relations of various models (users,
+    projects, tasks, plugin models) to their respective serializer payload"""
+
     model_serializer_mapping = {
         User: ActivityUserSerializer,
         Project: ActivityProjectSerializer,

@@ -12,6 +12,8 @@ import logging
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
+from notifications import models as notifications_models
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -231,6 +233,13 @@ class TaskViewSet(viewsets.ModelViewSet):
 ########################################################################
 
 
+@extend_schema(
+    parameters=[
+        OpenApiParameter("project_id", OpenApiTypes.INT, OpenApiParameter.PATH),
+        OpenApiParameter("task_id", OpenApiTypes.INT, OpenApiParameter.PATH),
+        OpenApiParameter("id", OpenApiTypes.INT, OpenApiParameter.PATH),
+    ]
+)
 class TaskNotificationViewSet(
     mixins.DestroyModelMixin,
     mixins.ListModelMixin,
@@ -240,6 +249,10 @@ class TaskNotificationViewSet(
     """
     API endpoint for Task
     """
+
+    serializer_class = TaskNotificationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = notifications_models.Notification.objects.none()
 
     def get_queryset(self):
         notifications = self.request.user.notifications.unread()
@@ -322,6 +335,13 @@ class TaskFollowupPermission(permissions.BasePermission):
         return has_perm(request.user, "projects.use_tasks", project)
 
 
+@extend_schema(
+    parameters=[
+        OpenApiParameter("project_id", OpenApiTypes.INT, OpenApiParameter.PATH),
+        OpenApiParameter("task_id", OpenApiTypes.INT, OpenApiParameter.PATH),
+        OpenApiParameter("id", OpenApiTypes.INT, OpenApiParameter.PATH),
+    ]
+)
 class TaskFollowupViewSet(viewsets.ModelViewSet):
     """
     API endpoint for TaskFollowups
@@ -331,6 +351,7 @@ class TaskFollowupViewSet(viewsets.ModelViewSet):
         permissions.IsAuthenticated,
         TaskFollowupPermission,
     ]
+    queryset = models.TaskFollowup.objects.none()
 
     @property
     def task_id(self) -> int:

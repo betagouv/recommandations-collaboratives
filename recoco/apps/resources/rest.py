@@ -64,6 +64,7 @@ class ResourceViewSet(viewsets.ModelViewSet):
         ResourceCategoryFilter,
         ResourceStatusFilter,
     ]
+    queryset = Resource.objects.none()
 
     def get_queryset(self):
         qs = Resource.on_site
@@ -152,6 +153,7 @@ class ResourceAddonViewSet(viewsets.ModelViewSet):
     pagination_class = StandardResultsSetPagination
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["recommendation", "nature"]
+    queryset = ResourceAddon.objects.none()
 
     def get_queryset(self):
         return ResourceAddon.objects.filter(recommendation__site=self.request.site)

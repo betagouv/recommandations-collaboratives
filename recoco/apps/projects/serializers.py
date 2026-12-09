@@ -2,6 +2,7 @@ import nh3
 from actstream import action
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from drf_spectacular.utils import OpenApiTypes, extend_schema_field
 from notifications import models as notifications_models
 from rest_framework import serializers
 from rest_framework.fields import SerializerMethodField
@@ -31,6 +32,7 @@ class TopicSerializer(serializers.HyperlinkedModelSerializer):
         fields = ["name"]
 
 
+@extend_schema_field(OpenApiTypes.STR)
 class TopicListingField(serializers.RelatedField):
     def to_representation(self, value):
         return value.name
@@ -118,28 +120,29 @@ class ProjectSerializer(
     commune = CommuneSerializer(read_only=True)
 
     recommendation_count = serializers.SerializerMethodField()
-
-    def get_recommendation_count(self, obj):
-        return task_models.Task.on_site.published().filter(project=obj).count()
-
     public_message_count = serializers.SerializerMethodField()
-
-    def get_public_message_count(self, obj):
-        return conversation_models.Message.not_deleted.filter(project=obj).count()
-
     private_message_count = serializers.SerializerMethodField()
-
-    def get_private_message_count(self, obj):
-        return Note.on_site.private().filter(project=obj).count()
-
     latitude = serializers.SerializerMethodField()
-
-    def get_latitude(self, obj):
-        return obj.location_y
-
     longitude = serializers.SerializerMethodField()
 
-    def get_longitude(self, obj):
+    @extend_schema_field(serializers.IntegerField)
+    def get_recommendation_count(self, obj) -> int:
+        return task_models.Task.on_site.published().filter(project=obj).count()
+
+    @extend_schema_field(serializers.IntegerField)
+    def get_public_message_count(self, obj) -> int:
+        return conversation_models.Message.not_deleted.filter(project=obj).count()
+
+    @extend_schema_field(serializers.IntegerField)
+    def get_private_message_count(self, obj) -> int:
+        return Note.on_site.private().filter(project=obj).count()
+
+    @extend_schema_field(serializers.FloatField)
+    def get_latitude(self, obj) -> float | None:
+        return obj.location_y
+
+    @extend_schema_field(serializers.FloatField)
+    def get_longitude(self, obj) -> float | None:
         return obj.location_x
 
     advisors_note = serializers.SerializerMethodField()
@@ -154,7 +157,8 @@ class ProjectSerializer(
 
     orga_owner = SerializerMethodField()
 
-    def get_orga_owner(self, obj):
+    @extend_schema_field(serializers.CharField)
+    def get_orga_owner(self, obj) -> str:
         return (
             obj.owner.profile.organization.name
             if obj.owner and obj.owner.profile.organization
@@ -182,6 +186,16 @@ class ProjectLocationSerializer(BaseSerializerMixin, serializers.ModelSerializer
         read_only_fields = ["id"]
 
 
+class ProjectNotificationsSerializer(serializers.Serializer):
+    """Counters of the current user's unread notifications for a project"""
+
+    count = serializers.IntegerField()
+    has_collaborator_activity = serializers.BooleanField()
+    unread_public_messages = serializers.IntegerField()
+    unread_private_messages = serializers.IntegerField()
+    new_recommendations = serializers.IntegerField()
+
+
 class UserProjectSerializer(ProjectSerializer):
     class Meta(ProjectSerializer.Meta):
         fields = ProjectSerializer.Meta.fields + [
@@ -192,14 +206,16 @@ class UserProjectSerializer(ProjectSerializer):
 
     is_switchtender = serializers.SerializerMethodField()
 
-    def get_is_switchtender(self, obj):
+    @extend_schema_field(serializers.BooleanField)
+    def get_is_switchtender(self, obj) -> bool:
         # FIXME check that we should reduce switchteders to current site
         request = self.context.get("request")
         return request.user in obj.switchtenders.all()
 
     is_observer = serializers.SerializerMethodField()
 
-    def get_is_observer(self, obj):
+    @extend_schema_field(serializers.BooleanField)
+    def get_is_observer(self, obj) -> bool:
         request = self.context.get("request")
         return request.user.pk in obj.switchtender_sites.on_site().filter(
             is_observer=True
@@ -207,7 +223,8 @@ class UserProjectSerializer(ProjectSerializer):
 
     notifications = serializers.SerializerMethodField()
 
-    def get_notifications(self, obj):
+    @extend_schema_field(ProjectNotificationsSerializer)
+    def get_notifications(self, obj) -> dict:
         request = self.context.get("request")
 
         notifications = notifications_models.Notification.on_site.filter(
@@ -367,6 +384,33 @@ class NewProjectSerializer(ProjectSerializer):
         )
 
         return project
+
+
+class NewProjectInputSerializer(BaseSerializerMixin, serializers.Serializer):
+    """OpenAPI request schema for POST /api/projects/, mirroring what
+    NewProjectSerializer actually accepts (its full field set also carries
+    the read-only response representation, unusable as a request schema).
+
+    Keep in sync with NewProjectSerializer's writable fields.
+    """
+
+    name = serializers.CharField(max_length=128)
+    description = serializers.CharField()
+    insee = serializers.CharField(max_length=5)
+    postcode = serializers.CharField(max_length=5)
+    owner_email = serializers.EmailField(max_length=150)
+    org_name = serializers.CharField(max_length=256, required=False)
+    location = serializers.CharField(max_length=256, required=False, allow_null=True)
+    latitude = serializers.FloatField(
+        required=False, min_value=-90, max_value=90, allow_null=True
+    )
+    longitude = serializers.FloatField(
+        required=False, min_value=-180, max_value=180, allow_null=True
+    )
+    tags = TagListSerializerField(required=False)
+    status = serializers.ChoiceField(
+        choices=API_PROJECT_STATES, required=False, default="TO_PROCESS"
+    )
 
 
 class ProjectParticipantSerializer(BaseSerializerMixin):
@@ -539,6 +583,37 @@ class UserProjectStatusForListSerializer(serializers.BaseSerializer):
                 "project_sites": format_sites(data.project),
             },
         }
+
+
+class UserProjectStatusProjectResponseSerializer(serializers.Serializer):
+    """Shape of the nested `project` dict of UserProjectStatusForListSerializer
+    (schema-only declaration, not used for serialization)"""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    org_name = serializers.CharField()
+    status = serializers.CharField()
+    created_on = serializers.DateTimeField()
+    updated_on = serializers.DateTimeField()
+    switchtenders = serializers.ListField(child=serializers.DictField())
+    inactive_since = serializers.DateTimeField(allow_null=True)
+    is_switchtender = serializers.BooleanField()
+    is_observer = serializers.BooleanField()
+    commune = serializers.DictField()
+    notifications = ProjectNotificationsSerializer()
+    recommendation_count = serializers.IntegerField()
+    public_message_count = serializers.IntegerField()
+    private_message_count = serializers.IntegerField()
+    project_sites = serializers.ListField(child=serializers.DictField())
+
+
+class UserProjectStatusResponseSerializer(serializers.Serializer):
+    """Shape of UserProjectStatusForListSerializer's representation
+    (schema-only declaration, not used for serialization)"""
+
+    id = serializers.IntegerField()
+    status = serializers.CharField()
+    project = UserProjectStatusProjectResponseSerializer()
 
 
 def format_owner(project):
