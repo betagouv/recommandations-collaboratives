@@ -512,6 +512,17 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
+    # the schema itself and the DRF API root are not API endpoint
+    "EXCLUDE_PATH_PATTERNS": [r"^/api/schema", r"^/api$"],
+    # give the colliding "status" enums their real names (otherwise they are
+    # generated as Status4f9Enum etc.)
+    "ENUM_NAME_OVERRIDES": {
+        "TaskStatusEnum": "recoco.apps.tasks.models.Task.STATUS_CHOICES",
+        "ResourceStatusEnum": "recoco.apps.resources.models.Resource.STATUS_CHOICES",
+        "ProjectSiteStatusEnum": (
+            "recoco.apps.projects.models.ProjectSite.PROJECTSITE_STATES"
+        ),
+    },
 }
 
 # https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html

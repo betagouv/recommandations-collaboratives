@@ -1,8 +1,10 @@
 #!/usr/bin/env python
 
 
+from actstream.models import Action
 from django.contrib.auth.models import User
 from django.db.models import Count, Q
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -18,9 +20,16 @@ from .permissions import CanViewConversation, MessagePermission
 from .serializers import ActivitySerializer, MessageSerializer, ParticipantSerializer
 
 
+@extend_schema(
+    parameters=[
+        OpenApiParameter("project_id", OpenApiTypes.INT, OpenApiParameter.PATH),
+        OpenApiParameter("id", OpenApiTypes.INT, OpenApiParameter.PATH),
+    ]
+)
 class MessageViewSet(viewsets.ModelViewSet):
     serializer_class = MessageSerializer
     permission_classes = [IsAuthenticated, MessagePermission]
+    queryset = Message.objects.none()
 
     def get_queryset(self):
         project_id = int(self.kwargs["project_id"])
@@ -69,6 +78,9 @@ class MessageViewSet(viewsets.ModelViewSet):
         return Response(status=status.HTTP_202_ACCEPTED)
 
 
+@extend_schema(
+    parameters=[OpenApiParameter("project_id", OpenApiTypes.INT, OpenApiParameter.PATH)]
+)
 class ActivityViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """
     Permissions:
@@ -77,6 +89,7 @@ class ActivityViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     serializer_class = ActivitySerializer
     permission_classes = [CanViewConversation]
+    queryset = Action.objects.none()
 
     activity_verbs = [
         verbs.Recommendation.IN_PROGRESS,
@@ -97,6 +110,9 @@ class ActivityViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         return project.target_actions.filter(verb__in=activity_verbs, public=True)
 
 
+@extend_schema(
+    parameters=[OpenApiParameter("project_id", OpenApiTypes.INT, OpenApiParameter.PATH)]
+)
 class ParticipantViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """
     Permissions:

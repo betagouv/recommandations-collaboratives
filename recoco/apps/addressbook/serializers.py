@@ -69,7 +69,7 @@ class OrganizationListSerializer(OrganizationSerializer):
             "_search_rank",
         ]
 
-    def get_departments(self, obj):
+    def get_departments(self, obj) -> list[str]:
         return [dep.code for dep in obj.departments.all()]
 
 

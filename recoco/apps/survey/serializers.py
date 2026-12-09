@@ -37,7 +37,7 @@ class AnswerSerializer(serializers.ModelSerializer):
     choices = ChoiceSerializer(many=True)
     project = serializers.SerializerMethodField()
 
-    def get_project(self, obj: Answer):
+    def get_project(self, obj: Answer) -> int:
         return obj.session.project.id
 
     class Meta:

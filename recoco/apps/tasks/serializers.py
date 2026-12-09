@@ -2,7 +2,8 @@ from typing import Any
 
 from django.contrib.auth import models as auth_models
 from django.contrib.contenttypes.models import ContentType
-from generic_relations.relations import GenericRelatedField
+from drf_spectacular.utils import OpenApiTypes, extend_schema_field
+from generic_relations.relations import GenericRelatedField as _GenericRelatedField
 from notifications import models as notifications_models
 from ordered_model.serializers import OrderedModelSerializer
 from rest_framework import serializers
@@ -218,6 +219,11 @@ class TaskWithMessageSerializer(TaskSerializer):
         ]
 
     message = MessageSerializer(read_only=True)
+
+
+@extend_schema_field(OpenApiTypes.OBJECT)
+class GenericRelatedField(_GenericRelatedField):
+    """Generic relation payload, typed loosely (object) for OpenAPI"""
 
 
 class TaskNotificationSerializer(serializers.HyperlinkedModelSerializer):

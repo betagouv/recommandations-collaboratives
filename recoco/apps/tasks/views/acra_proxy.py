@@ -5,6 +5,12 @@ import logging
 import requests
 import sentry_sdk
 from django.conf import settings
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    OpenApiTypes,
+    extend_schema,
+)
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -31,6 +37,18 @@ def _acra_url(path):
 class AcraAskView(APIView):
     permission_classes = [IsAuthenticated, CanManageTasks]
 
+    @extend_schema(
+        summary="Ask ACRA to compute recommendations for the project",
+        description="Proxy towards the upstream ACRA service.",
+        request=OpenApiTypes.OBJECT,
+        responses={
+            200: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="ACRA ask result (pass-through payload)",
+            ),
+            502: OpenApiResponse(description="Upstream service unavailable."),
+        },
+    )
     def post(self, request, project_id):
         try:
             response = requests.post(
@@ -55,6 +73,26 @@ class AcraAskView(APIView):
 class AcraCoRecommendationsView(APIView):
     permission_classes = [IsAuthenticated, CanManageTasks]
 
+    @extend_schema(
+        summary="List the ACRA co-recommendations for the project",
+        description="Proxy towards the upstream ACRA service.",
+        parameters=[
+            OpenApiParameter(
+                name="resource_ids",
+                type=OpenApiTypes.INT,
+                many=True,
+                required=False,
+                description="Resources the co-recommendations are computed for",
+            )
+        ],
+        responses={
+            200: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="ACRA co-recommendations (pass-through payload)",
+            ),
+            502: OpenApiResponse(description="Upstream service unavailable."),
+        },
+    )
     def get(self, request, project_id):
         params = [
             ("resource_ids", rid)

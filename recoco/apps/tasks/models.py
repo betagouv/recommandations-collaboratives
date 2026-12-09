@@ -273,7 +273,7 @@ class TaskFollowup(models.Model):
     status = models.IntegerField(choices=Task.STATUS_CHOICES, blank=True, null=True)
 
     @property
-    def status_txt(self):
+    def status_txt(self) -> str:
         return {
             Task.PROPOSED: "nouveau",
             Task.INPROGRESS: "en cours",

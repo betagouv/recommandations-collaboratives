@@ -20,7 +20,7 @@ from django.db import transaction
 from django.db.models import Count, F, OuterRef, Prefetch, Q, QuerySet, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from notifications import models as notifications_models
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.exceptions import ValidationError
@@ -70,6 +70,7 @@ from ..permissions import (
 from ..serializers import (
     DocumentSerializer,
     NewDocumentSerializer,
+    NewProjectInputSerializer,
     NewProjectSerializer,
     ProjectForListSerializer,
     ProjectLocationSerializer,
@@ -78,6 +79,7 @@ from ..serializers import (
     TopicSerializer,
     UserProjectSerializer,
     UserProjectStatusForListSerializer,
+    UserProjectStatusResponseSerializer,
     UserProjectStatusSerializer,
     validate_and_get_human_for_site,
 )
@@ -199,6 +201,16 @@ class ProjectDetail(
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(
+    request=NewProjectInputSerializer,
+    responses=ProjectForListSerializer,
+    methods=["POST"],
+)
+@extend_schema(
+    request=None,
+    responses=ProjectForListSerializer,
+    methods=["GET"],
+)
 class ProjectListCreate(ListCreateAPIView):
     """List the projects of the user, or create a project on the current site
 
@@ -277,6 +289,8 @@ class ProjectListCreate(ListCreateAPIView):
         if self.request.method == "POST":
             return NewProjectSerializer
         return ProjectForListSerializer
+
+    queryset = models.Project.objects.none()
 
     def get_queryset(self):
         return (
@@ -448,6 +462,9 @@ class ProjectListCreate(ListCreateAPIView):
             p.notifications["has_collaborator_activity"] = active
 
 
+@extend_schema(
+    parameters=[OpenApiParameter("project_id", OpenApiTypes.INT, OpenApiParameter.PATH)]
+)
 class ProjectParticipantViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
     """List, attach, update or remove the participants of a project
 
@@ -470,6 +487,8 @@ class ProjectParticipantViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet
     serializer_class = ProjectParticipantSerializer
     lookup_field = "email"
     lookup_value_regex = "[^/]+"
+    # schema introspection only: path lookups go through self.project below
+    queryset = models.Project.objects.none()
 
     project: models.Project
 
@@ -627,6 +646,16 @@ class ProjectParticipantViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet
 ########################################################################
 
 
+@extend_schema(
+    responses=UserProjectStatusResponseSerializer,
+    request=None,
+    methods=["GET"],
+)
+@extend_schema(
+    request=UserProjectStatusSerializer,
+    responses=UserProjectStatusResponseSerializer,
+    methods=["PATCH"],
+)
 class UserProjectStatusDetail(APIView):
     """Retrieve or update a user project status"""
 
@@ -665,6 +694,7 @@ class UserProjectStatusDetail(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(responses={"200": UserProjectStatusResponseSerializer(many=True)})
 class UserProjectStatusList(APIView):
     """List all user project status"""
 
@@ -899,6 +929,7 @@ class ProjectSiteViewSet(viewsets.GenericViewSet):
 
     serializer_class = ProjectSiteSerializer
     permission_classes = [permissions.IsAuthenticated, CanListProjects]
+    queryset = models.ProjectSite.objects.none()
 
     def get_queryset(self):
         qs = models.ProjectSite.objects.filter(site=self.request.site)
