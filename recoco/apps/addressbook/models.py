@@ -50,7 +50,7 @@ def create_site_permissions(sender, **kwargs):
 
 
 class OrganizationGroup(TimeStampedModel):
-    name = models.CharField(max_length=90, verbose_name="Nom")
+    name = models.CharField(max_length=150, verbose_name="Nom")
 
     class Meta:
         verbose_name = "Groupement d'organisations"
@@ -83,7 +83,7 @@ class Organization(TimeStampedModel):
     sites = models.ManyToManyField(Site, related_name="organizations")
 
     name = models.CharField(
-        max_length=90,
+        max_length=150,
         verbose_name="Nom",
         unique=True,
     )

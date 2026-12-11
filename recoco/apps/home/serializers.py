@@ -63,7 +63,7 @@ class UserWebhookSerializer(serializers.ModelSerializer):
 
 
 class UserCreationSerializer(serializers.ModelSerializer):
-    organization_name = serializers.CharField(write_only=True, max_length=90)
+    organization_name = serializers.CharField(write_only=True, max_length=150)
     organization_position = serializers.CharField(write_only=True, max_length=200)
     phone_no = PhoneNumberField(write_only=True)
 

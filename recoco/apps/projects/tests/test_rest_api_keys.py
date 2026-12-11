@@ -111,6 +111,155 @@ def test_bot_with_list_permission_on_another_site_cannot_retrieve_a_project(
 
 
 ########################################################################
+# change a project: who may
+########################################################################
+
+
+def change_project_url(project):
+    return reverse("projects-detail", args=[project.id])
+
+
+@pytest.fixture
+def changer_client(bot_client, service_account, current_site):
+    """A bot client allowed to change the projects of the site"""
+    assign_perm("sites.change_projects", service_account, current_site)
+    return bot_client
+
+
+@pytest.mark.django_db
+def test_anonymous_cannot_change_project(api_client, project):
+    name = project.name
+
+    response = api_client.patch(
+        change_project_url(project), data={"name": "new name"}, format="json"
+    )
+
+    assert response.status_code in (401, 403)
+    project.refresh_from_db()
+    assert project.name == name
+
+
+@pytest.mark.django_db
+def test_bot_without_permission_cannot_change_project(bot_client, project):
+    name = project.name
+
+    response = bot_client.patch(change_project_url(project), data={"name": "new name"})
+
+    assert response.status_code == 403
+    project.refresh_from_db()
+    assert project.name == name
+
+
+@pytest.mark.django_db
+def test_bot_with_permission_on_another_site_cannot_change_project(
+    bot_client, service_account, project
+):
+    assign_perm("sites.change_projects", service_account, baker.make(Site))
+    name = project.name
+
+    response = bot_client.patch(change_project_url(project), data={"name": "new name"})
+
+    assert response.status_code == 403
+    project.refresh_from_db()
+    assert project.name == name
+
+
+########################################################################
+# change a project: what it does
+########################################################################
+
+
+@pytest.mark.django_db
+def test_bot_changes_a_project(changer_client, project):
+    response = changer_client.patch(
+        change_project_url(project),
+        data={"name": "new name", "description": "new description"},
+    )
+
+    assert response.status_code == 200
+    assert response.data["name"] == "new name"
+
+    # the name is only written by the full project serializer
+    project.refresh_from_db()
+    assert project.name == "new name"
+    assert project.description == "new description"
+
+
+@pytest.mark.django_db
+def test_bot_cannot_change_read_only_fields(changer_client, project):
+    muted = project.muted
+
+    response = changer_client.patch(
+        change_project_url(project), data={"muted": not muted}
+    )
+
+    assert response.status_code == 200
+    project.refresh_from_db()
+    assert project.muted == muted
+
+
+@pytest.mark.django_db
+def test_invalid_project_data_is_rejected(changer_client, project):
+    name = project.name
+
+    response = changer_client.patch(change_project_url(project), data={"name": ""})
+
+    assert response.status_code == 400
+    assert "name" in response.data
+    project.refresh_from_db()
+    assert project.name == name
+
+
+@pytest.mark.django_db
+def test_project_of_another_site_is_not_changed(changer_client, make_project):
+    project = make_project(site=baker.make(Site))
+    name = project.name
+
+    response = changer_client.patch(
+        change_project_url(project), data={"name": "new name"}
+    )
+
+    assert response.status_code == 404
+    project.refresh_from_db()
+    assert project.name == name
+
+
+@pytest.mark.django_db
+def test_deleted_project_is_not_changed(changer_client, project):
+    utils.delete_project(project)
+    name = project.name
+
+    response = changer_client.patch(
+        change_project_url(project), data={"name": "new name"}
+    )
+
+    assert response.status_code == 404
+    project.refresh_from_db()
+    assert project.name == name
+
+
+@pytest.mark.django_db
+def test_collaborator_only_changes_the_location(api_client, current_site, project):
+    # people keep their own permissions, the one of bots does not apply to them
+    owner = baker.make(auth_models.User, email="owner@example.com")
+    owner.profile.sites.add(current_site)
+    utils.assign_collaborator(owner, project, is_owner=True)
+    name = project.name
+    api_client.force_authenticate(owner)
+
+    response = api_client.patch(
+        change_project_url(project),
+        data={"name": "new name", "location": "somewhere"},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    project.refresh_from_db()
+    assert project.location == "somewhere"
+    assert project.name == name
+
+
+########################################################################
 # create project: who may
 ########################################################################
 

@@ -136,6 +136,12 @@ def create_site_permissions(sender, **kwargs):
         content_type=site_ct,
     )
 
+    auth_models.Permission.objects.get_or_create(
+        codename="change_projects",
+        name="Can modify all projects",
+        content_type=site_ct,
+    )
+
 
 class ProjectManager(models.Manager):
     """Manager for all projects"""
@@ -587,7 +593,7 @@ class Project(models.Model):
 
     tags = TaggableManager(blank=True)
 
-    name = models.CharField(max_length=128, verbose_name="Nom du dossier")
+    name = models.CharField(max_length=150, verbose_name="Nom du dossier")
     phone = models.CharField(
         max_length=16, default="", blank=True, verbose_name="Téléphone"
     )  # DEPRECATED, DNU

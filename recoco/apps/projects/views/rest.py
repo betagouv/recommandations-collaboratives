@@ -34,7 +34,8 @@ from rest_framework.views import APIView
 
 from recoco import verbs
 from recoco.apps.api_keys.authentication import WITH_SERVICE_API_KEY
-from recoco.apps.api_keys.permissions import IsServiceAPIKey
+from recoco.apps.api_keys.models import ServiceAPIKey
+from recoco.apps.api_keys.permissions import IsHuman, IsServiceAPIKey
 from recoco.apps.conversations.permissions import BaseConversationPermission
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.rest_api.filters import (
@@ -49,7 +50,6 @@ from recoco.rest_api.pagination import (
 from recoco.utils import (
     get_group_for_site,
     has_perm,
-    has_perm_or_403,
 )
 
 from .. import models, signals
@@ -62,10 +62,13 @@ from ..filters import (
     ProjectSiteStatusFilter,
 )
 from ..permissions import (
+    CanChangeProjectLocation,
+    CanChangeProjects,
     CanCreateProjects,
     CanDeleteProjects,
     CanListProjects,
     CanManageProjectParticipants,
+    CanViewProject,
 )
 from ..serializers import (
     DocumentSerializer,
@@ -100,9 +103,7 @@ class ProjectDetail(
 ):  # NB : interfaces are not completely respected due to legacy, cf #2077
     """Retrieve, update or delete a project
 
-    `GET` and `PATCH` are for people only, a service API key being refused.
-
-    `DELETE` marks the project as deleted (a soft delete): nothing is removed
+    `DELETE` is marks the project as deleted (a soft delete): nothing is removed
     from the database, as when it is deleted from the site administration. A
     project already deleted is not found, so its deletion date is kept. The
     caller needs the `sites.delete_projects` permission on the current site,
@@ -117,15 +118,20 @@ class ProjectDetail(
     filter_backends = [DefaultNoDeletedFilter]
 
     def get_permissions(self):
-        if self.request.method == "DELETE":
-            perm_class = IsServiceAPIKey & CanDeleteProjects
-        else:
-            perm_class = permissions.IsAuthenticated
+        match self.request.method:
+            case "DELETE":
+                perm_class = IsServiceAPIKey & CanDeleteProjects
+            case "PATCH":
+                bot_perms = CanChangeProjects
+                human_perms = CanChangeProjectLocation  # The minimal perm to PATCH as human: change_location
+                perm_class = (IsServiceAPIKey & bot_perms) | (IsHuman & human_perms)
+            case _:
+                perm_class = CanListProjects | (IsHuman & CanViewProject)
         return [perm_class()]
 
     def get_object(self, project_id):
         try:
-            return (
+            obj = (
                 (
                     self.filter_queryset(self.get_queryset()).prefetch_related(
                         Prefetch(
@@ -145,6 +151,8 @@ class ProjectDetail(
                 .with_perf_prefetch("owner")
                 .get(pk=project_id)
             )
+            self.check_object_permissions(self.request, obj)
+            return obj
         except models.Project.DoesNotExist as exc:
             raise Http404 from exc
 
@@ -156,18 +164,14 @@ class ProjectDetail(
 
     def get(self, request, project_id, format=None):
         p = self.get_object(project_id)
-        has_perm(request.user, "list_projects", request.site) or has_perm_or_403(
-            request.user, "view_project", p
-        )
         context = {"request": request}
         serializer = UserProjectSerializer(p, context=context)
         return Response(serializer.data)
 
     def patch(self, request, project_id, format=None):
         p = self.get_object(project_id)
+        is_api = isinstance(request.auth, ServiceAPIKey)
 
-        # The minimal perm required to allow a PATCH
-        has_perm_or_403(request.user, "projects.change_location", p)
         context = {"request": request, "view": self, "format": format}
 
         # Only advisors/observers hold `change_project` (and, together with
@@ -175,24 +179,19 @@ class ProjectDetail(
         # Collaborators, draft or not, only hold `change_location`.
         write_serializer_class = (
             UserProjectSerializer
-            if has_perm(request.user, "projects.change_project", p)
+            if has_perm(request.user, "projects.change_project", p) or is_api
             else ProjectLocationSerializer
         )
         write_serializer = write_serializer_class(
             p, context=context, data=request.data, partial=True
         )
         if write_serializer.is_valid():
-            # old = copy(p)
             write_serializer.save()
-            # if new:
-            #     signals.project_project_updated.send(
-            #         sender=self, old_one=old, new_one=new
-            #     )
             return Response(UserProjectSerializer(p, context=context).data)
         return Response(write_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, project_id, format=None):
-        project = get_object_or_404(models.Project.on_site, pk=project_id)
+        project = self.get_object(project_id)
         if project.sites.count() > 1:
             raise ValidationError("This project is used by several sites.")
         delete_project(project)
