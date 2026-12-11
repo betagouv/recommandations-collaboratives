@@ -125,14 +125,14 @@
                     {% if is_staff or "manage_surveys" in user_site_perms or perms.wagtailadmin.access_admin %}
                         <div class="fr-pb-4w">
                             <h4 class="crm-home__subtitle fr-mb-1v">
-                                Configuration du portail
+                                Configuration du site
                             </h4>
                             <div class="gap-4 d-flex flex-wrap">
                                 {% if "manage_configuration" in user_site_perms %}
                                     <div class="crm-home__card-container">
                                         {% url 'crm-site-configuration' as url %}
                                         {% with text="Infos légales, email de contact, logos utilisés, tags d’impact etc" %}
-                                            {% include "crm/fragments/crm_home_card.html" with link_url=url name="Paramètres du portail" icon="fr-icon-settings" text=text %}
+                                            {% include "crm/fragments/crm_home_card.html" with link_url=url name="Paramètres du site" icon="fr-icon-settings" text=text %}
                                         {% endwith %}
                                     </div>
                                 {% endif %}
