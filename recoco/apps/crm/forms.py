@@ -43,7 +43,8 @@ class SiteConfigurationForm(forms.ModelForm):
         "description",
     ]
 
-    legal_fields = [
+    # fields that are legally required but we don't want them to be bocking
+    fake_required_fields = [
         "legal_owner",
         "legal_owner_name",
         "legal_address",
@@ -57,7 +58,7 @@ class SiteConfigurationForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for name in self.required_fields:
             self.fields[name].required = True
-        for name in self.legal_fields:
+        for name in self.fake_required_fields:
             self.fields[name].hide_optional_mention = True
 
     class Meta:
