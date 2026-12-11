@@ -14,15 +14,18 @@
         - js_activate: to activate js event
         - x_model: to bind on parent model
         - on_change: event to trigger
+        - extra_classes: css classes
 
 {% endcomment %}
 
-<div class="fr-select-group {% if rounded_version %}fr-select-group--rounded{% endif %} d-flex align-items-center fr-mb-0">
+<div class="fr-select-group {% if rounded_version %}fr-select-group--rounded{% endif %} d-flex align-items-center fr-mb-0 {{ extra_classes }}">
     <label class="fr-label text-nowrap fr-mr-1w" for="{{ queryparam }}-filter">
         {{ label }} :
     </label>
     <select class="fr-select fr-mt-0" aria-describedby="{{ queryparam }}-filter-messages" id="{{ queryparam }}-filter" name="{{ queryparam }}" {% if js_activate %}x-model="{{ x_model }}" @change="{{ on_change }}" {% else %}onchange="this.form.submit()"{% endif %}>
-        <option value="">{{ default_option }}</option>
+        {% if default_option %}
+            <option value="">{{ default_option }}</option>
+        {% endif %}
         {% for value, label in values %}
             <option value="{{ value }}" {% if current_value == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}

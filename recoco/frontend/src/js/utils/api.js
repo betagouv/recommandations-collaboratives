@@ -55,6 +55,7 @@ export function projectsUrl({
     'REJECTED',
   ],
   extraParams = {},
+  ordering = ''
 } = {}) {
   // if search with tags, make a different url
   let url;
@@ -66,6 +67,7 @@ export function projectsUrl({
     limit,
     offset,
     page,
+    ordering,
   });
 
   Object.entries(extraParams).forEach(([key, value]) => {
@@ -78,7 +80,8 @@ export function projectsUrl({
     departments = departments.map((code) => `departments=${code}`).join('&');
     url = url + '&' + departments;
   }
-  if (status.length) {
+  // Filter empty value, for resetting purpose
+  if (status.filter(x => x !== '').length) {
     status = status.map((status) => `status=${status}`).join('&');
     url = url + '&' + status;
   }

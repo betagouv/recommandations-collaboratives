@@ -2,13 +2,14 @@ import Alpine from 'alpinejs';
 import api, { projectsUrl } from '../../utils/api';
 import { ToastType } from '../../models/toastType';
 import { ProjectStatus } from '../../models/projectStatus.enum';
+import { isEmpty } from 'lodash';
 
-Alpine.data('ProjectListCrm', (departments, regions) => ({
+Alpine.data('ProjectListCrm', (regions) => ({
   dataLoaded: false,
   projects: [],
   projectsToDisplay: [],
   projectsTotal: 0,
-  departments: JSON.parse(departments.textContent),
+  departments: [],
   regions: JSON.parse(regions.textContent),
   territorySelectAll: true,
   backendSearch: {
@@ -16,6 +17,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     searchDepartment: [],
     searchStatus: [],
     pluginFilters: {},
+    ordering:""
   },
   searchText: '',
   pagination: {
@@ -23,6 +25,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     limit: 20,
     total: 0,
   },
+  badges: [],
   ProjectStatus,
   options: [
     {
@@ -77,6 +80,16 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     },
   ].map(opt => {return {...opt, color: `${opt.color} fr-badge fr-badge--no-icon font-size-10px`}}),
   displayProjectIndex: false,
+  get regionDepartments() {
+      return this.regions.flatMap((region) => region.departments);
+  },
+  get isSearchPristine() {
+    return this.backendSearch.searchText == '' &&
+    (this.backendSearch.searchDepartment.length == 0 || this.backendSearch.searchDepartment.length == this.regionDepartments.length) &&
+    this.backendSearch.searchStatus.length == 0
+    // Plugin purpose
+    && (this.backendSearch.pluginFilters == undefined || isEmpty(this.backendSearch.pluginFilters) );
+  },
   async init() {
     const projectsResponse = await this.getProjects();
     this.projects.push([...projectsResponse.results]);
@@ -84,6 +97,10 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     this.projectsTotal = projectsResponse.count;
     this.pagination.total = Math.ceil(
       projectsResponse.count / this.pagination.limit
+    );
+    // transformation of array to hash map
+    this.departments = Object.fromEntries(
+      this.regionDepartments.map(({ code, name }) => [code, name])
     );
     this.dataLoaded = true;
   },
@@ -101,21 +118,19 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
   async saveSelectedDepartment(event) {
     if (!event.detail) return;
 
-    this.backendSearch.searchDepartment = [...event.detail];
-    const projects = await this.handleProjectSearch();
-    this.updateProjectListAndPagination(projects);
+    const allSelected = event.detail.length == this.regionDepartments.length;
+    this.backendSearch.searchDepartment = allSelected ? [] : [...event.detail];
+    this.onSearch()
   },
 
-  async saveSelectedStatus(event) {
-    if (!event.detail) return;
-
-    this.backendSearch.searchStatus = [...event.detail];
-    const projects = await this.handleProjectSearch();
-    this.updateProjectListAndPagination(projects);
+  async saveSelectedFilter(event, filterName) {
+    this.backendSearch[filterName] = event;
+    this.onSearch()
   },
 
   async onSearch() {
     const projects = await this.handleProjectSearch();
+    this.buildSearchSummaryBadge();
     this.updateProjectListAndPagination(projects);
   },
 
@@ -127,6 +142,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
         search: this.backendSearch.searchText,
         departments: this.backendSearch.searchDepartment,
         status: this.backendSearch.searchStatus,
+
       });
     } catch (error) {
       this.$store.app.displayToastMessage({
@@ -137,18 +153,66 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
     }
   },
 
+  buildSearchSummaryBadge() {
+    this.badges = [];
+    if(this.backendSearch.searchText !== '') {
+      this.badges.push({ value: this.backendSearch.searchText, type: 'searchText'});
+    }
+    if(this.backendSearch.searchDepartment.length > 0) {
+      this.backendSearch.searchDepartment.forEach(code => {
+        this.badges.push({ value: `${code} - ${this.departments[code]}`, type: 'searchDepartment', code })
+      });
+    }
+    if(this.backendSearch.searchStatus.length > 0) {
+      this.backendSearch.searchStatus.forEach(statut => {
+        this.badges.push({ value: ProjectStatus[statut].text, type: 'searchStatus'})
+      });
+    }
+    // Plugin purpose
+    if(!isEmpty(this.backendSearch.pluginFilters)) {
+      for (const filter in this.backendSearch.pluginFilters) {
+        if (!Object.hasOwn(this.backendSearch.pluginFilters, filter)) continue;
+
+        const element = this.backendSearch.pluginFilters[filter];
+        this.badges.push({ value: element, type: 'searchPluginFilter'})
+      }
+    }
+  },
+
+  onClickBadgeRemoveFilter(badge) {
+    switch (badge.type) {
+      case 'searchText':
+        this.backendSearch.searchText = '';
+        break;
+      case 'searchDepartment':
+        if (this.backendSearch.searchDepartment.length === 1) {
+          this.$dispatch('reset-departments-selector');
+        } else {
+          this.$dispatch('unselect-department', badge.code);
+        }
+        return;
+      case 'searchStatus':
+        this.backendSearch.searchStatus = [];
+        break;
+      // Plugin purpose
+      case 'searchPluginFilter':
+        this.backendSearch.pluginFilters = {};
+        break;
+    }
+    this.onSearch();
+
+  },
+
   /**
    * PLUGINS: hook filter function trigger by plugin filter
    */
   async savePluginFilter(event) {
     if (!event.detail) return;
-
     this.backendSearch.pluginFilters = {
       ...this.backendSearch.pluginFilters,
       ...event.detail,
     };
-    const projects = await this.handleProjectSearch();
-    this.updateProjectListAndPagination(projects);
+    this.onSearch();
   },
 
   /************************
@@ -180,6 +244,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
           departments: this.backendSearch.searchDepartment,
           status: this.backendSearch.searchStatus,
           extraParams: this.backendSearch.pluginFilters,
+          ordering: this.backendSearch.ordering
         })
       );
       return response.data;
@@ -257,7 +322,7 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
   /*******************
    * Display functions
    ********************/
-  projectsCountLabel() {
+  projectsTableCaption() {
     if (this.projectsTotal === 0) {
       return 'Aucun résultat';
     }
@@ -266,6 +331,11 @@ Alpine.data('ProjectListCrm', (departments, regions) => ({
       return `${this.projectsToDisplay.length} sur ${this.projectsTotal} résultat${plural}`;
     }
     return `${this.projectsTotal} résultat${plural}`;
+  },
+  projectsCountLabel() {
+    if (this.projectsTotal === 0) return 'Aucun résultat';
+    const plural = this.projectsTotal > 1 ? 's' : '';
+    return `- ${this.projectsTotal} dossier${plural} trouvé${plural}`;
   },
   projectTooltip(project) {
     return this.options.find((option) => option.value === project.status)
