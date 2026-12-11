@@ -25,3 +25,18 @@ class CanManageProjectParticipants(permissions.BasePermission):
 class CanDeleteProjects(permissions.BasePermission):
     def has_permission(self, request, view):
         return has_perm(request.user, "sites.delete_projects", request.site)
+
+
+class CanChangeProjects(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_perm(request.user, "sites.change_projects", request.site)
+
+
+class CanChangeProjectLocation(permissions.BasePermission):
+    def has_object_permission(self, request, view, obj):
+        return has_perm(request.user, "projects.change_location", obj)
+
+
+class CanViewProject(permissions.BasePermission):
+    def has_object_permission(self, request, view, obj):
+        return has_perm(request.user, "projects.view_project", obj)
