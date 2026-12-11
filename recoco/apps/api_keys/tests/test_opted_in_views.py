@@ -22,9 +22,6 @@ OPEN_TO_ANY_KEY = {
     "schema",
     "swagger-ui",
     "redoc",
-    # project details juste hides behind a 404
-    ("projects-detail", "get"),
-    ("projects-detail", "patch"),
 }
 
 
