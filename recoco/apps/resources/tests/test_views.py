@@ -22,6 +22,7 @@ from model_bakery.recipe import Recipe
 from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 from reversion.models import Version
 
+from recoco.apps.addressbook import models as addressbook_models
 from recoco.apps.addressbook.models import Contact
 from recoco.apps.demarches_simplifiees import models as ds_models
 from recoco.apps.geomatics import models as geomatics
@@ -774,6 +775,85 @@ def test_update_resource_from_origin_site_and_redirect(request, client):
     resource.refresh_from_db()
     assert resource.content == data["content"]
     assert resource.updated_on > previous_update
+
+
+@pytest.mark.resource_update
+@pytest.mark.django_db
+def test_update_resource_with_department_codes(request, client):
+    """Departments are posted as codes ("33", "2A"), not PKs."""
+    current_site = get_current_site(request)
+    baker.make(geomatics.Department, id=33, code="37")
+    dept_33 = baker.make(geomatics.Department, id=37, code="33")
+    dept_2a = baker.make(geomatics.Department, code="2A")
+    resource = baker.make(
+        models.Resource, sites=[current_site], status=models.Resource.PUBLISHED
+    )
+
+    url = reverse("resources-resource-update", args=[resource.id])
+    data = {
+        "title": "a title",
+        "subtitle": "a sub title",
+        "status": 0,
+        "summary": "a summary",
+        "tags": "#tag",
+        "content": "this is some updated content",
+        "support_orga": "New Big Brother",
+        "departments": ["33", "2A"],
+    }
+
+    with login(client, groups=["example_com_staff"]):
+        response = client.post(url, data=data)
+
+    assert response.status_code == 302
+    assert set(resource.departments.all()) == {dept_33, dept_2a}
+
+
+@pytest.mark.django_db
+def test_resource_detail_contacts_filtered_by_department_code(request, client):
+    """Local contacts are matched on the project's department code, not id."""
+    site = get_current_site(request)
+    dept_wrong = baker.make(geomatics.Department, id=33, code="37")
+    dept_expected = baker.make(geomatics.Department, id=37, code="33")
+    resource = Recipe(
+        models.Resource, sites=[site], status=models.Resource.PUBLISHED
+    ).make()
+    org_wrong = baker.make(addressbook_models.Organization, departments=[dept_wrong])
+    org_expected = baker.make(
+        addressbook_models.Organization, departments=[dept_expected]
+    )
+    contact_wrong = baker.make(Contact, site=site, organization=org_wrong)
+    contact_expected = baker.make(Contact, site=site, organization=org_expected)
+    resource.contacts.set([contact_wrong, contact_expected])
+
+    membership = Recipe(projects_models.ProjectMember).make()
+    with login(client, user=membership.member):
+        Recipe(
+            projects_models.Project,
+            sites=[site],
+            projectmember_set=[membership],
+            commune__department=dept_expected,
+        ).make()
+        response = client.get(reverse("resources-resource-detail", args=[resource.id]))
+
+    assert list(response.context["contacts"]) == [contact_expected]
+
+
+@pytest.mark.django_db
+def test_resource_search_card_shows_department_code(request, client):
+    site = get_current_site(request)
+    dept = baker.make(geomatics.Department, id=9876, code="2A")
+    Recipe(
+        models.Resource,
+        sites=[site],
+        status=models.Resource.PUBLISHED,
+        title="a resource",
+        departments=[dept],
+    ).make()
+
+    response = client.get(reverse("resources-resource-search"))
+
+    assertContains(response, "2A")
+    assertNotContains(response, "9876")
 
 
 @pytest.mark.resource_update

@@ -261,7 +261,7 @@ class BaseResourceDetailView(DetailView):
                     .distinct()
                 )
                 context["contacts"] = resource.contacts.filter(
-                    Q(organization__departments__in=user_depts)
+                    Q(organization__departments__code__in=user_depts)
                     | Q(organization__departments=None)
                 )
 
@@ -576,6 +576,12 @@ class EditResourceForm(forms.ModelForm):
         required=False,
     )
     support_orga = forms.CharField(label="Structure porteuse", required=False)
+
+    departments = forms.ModelMultipleChoiceField(
+        queryset=geomatics_models.Department.objects.all(),
+        to_field_name="code",
+        required=False,
+    )
 
     class Meta:
         model = models.Resource
