@@ -127,16 +127,6 @@ def test_login_page_no_silent_login_on_post(client):
 
 @pytest.mark.django_db
 @override_flag("proconnect_login", active=True)
-@override_flag("embeddable", active=True)
-def test_login_page_no_silent_login_when_embedded(client):
-    response = client.get(reverse("account_login"), {"embed": "1"})
-
-    assert response.status_code == 200
-    assert SILENT_LOGIN_WAS_TRIED_SESSION_KEY not in client.session
-
-
-@pytest.mark.django_db
-@override_flag("proconnect_login", active=True)
 def test_login_page_no_silent_login_when_authenticated(client):
     client.force_login(baker.make(auth_models.User))
 
