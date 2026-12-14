@@ -113,8 +113,6 @@ class ProConnectSilentLoginMiddleware:
     def _should_try_silent_login(self, request: HttpRequest) -> bool:
         if request.method != "GET" or request.user.is_authenticated:
             return False
-        if getattr(request, "is_embedded", False):
-            return False
         if request.session.get(SILENT_LOGIN_WAS_TRIED_SESSION_KEY):
             return False
         try:
