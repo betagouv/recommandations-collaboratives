@@ -65,7 +65,7 @@ from recoco.apps.conversations.models import Message, RecommendationNode
 from recoco.apps.crm import filters, forms, models
 from recoco.apps.crm.forms import SiteConfigurationForm
 from recoco.apps.geomatics import models as geomatics
-from recoco.apps.geomatics.serializers import RegionSerializer
+from recoco.apps.geomatics.serializers import AdministrativeUnit0Serializer
 from recoco.apps.home import models as home_models
 from recoco.apps.home.adapters import send_confirmation_email
 from recoco.apps.home.utils import (
@@ -401,7 +401,7 @@ def get_queryset_for_site_organizations(site):
     """Return queryset of organizations from addressbook site or w/ user on site"""
     return (
         Organization.objects.filter(Q(sites=site) | Q(registered_profiles__sites=site))
-        .prefetch_related("departments")
+        .prefetch_related("admin_units_1")
         .distinct()
     )
 
@@ -410,7 +410,7 @@ def get_queryset_for_site_organizations(site):
 def organization_list(request):
     has_perm_or_403(request.user, "use_crm", request.site)
 
-    selected_departments = request.GET.getlist("departments")
+    selected_departments = request.GET.getlist("admin_units_1")
 
     # organization from addressbook current site or w/ user on site
     qs = get_queryset_for_site_organizations(request.site).annotate(
@@ -432,7 +432,7 @@ def organization_list(request):
                     # Q(
                     #     switchtenders__profile__sites=request.site
                     # ),  # should I add this line to do as in details ?
-                    # | Q(commune__department__organizations=OuterRef("pk"))
+                    # | Q(commune__admin_unit_1__organizations=OuterRef("pk"))
                 )
                 .order_by()
                 .values("switchtenders__profile__organization")
@@ -529,12 +529,12 @@ def organization_merge(request):
                 "organization": organization,
                 "members_count": members.count(),
                 "projects_count": advised_projects.count(),
-                "departments": organization.departments.all(),
+                "departments": organization.admin_units_1.all(),
             }
         )
 
     # aggregated elements that will be attached to the merged organization
-    departments = geomatics.Department.objects.filter(
+    departments = geomatics.AdministrativeUnit1.objects.filter(
         organizations__in=organizations
     ).distinct()
     profiles = home_models.UserProfile.objects.filter(organization__in=organizations)
@@ -565,9 +565,12 @@ def merge_organizations_with_name(orgs, name):
     old_orgs = orgs[1:]
     # update old depts in new organization
     departments = [
-        d for d in geomatics.Department.objects.filter(organizations__in=old_orgs)
+        d
+        for d in geomatics.AdministrativeUnit1.objects.filter(
+            organizations__in=old_orgs
+        )
     ]
-    new_org.departments.add(*departments)
+    new_org.admin_units_1.add(*departments)
     # update old sites in new organization
     sites = [s for s in Site.objects.filter(organizations__in=old_orgs)]
     new_org.sites.add(*sites)
@@ -628,7 +631,7 @@ def organization_details(request, organization_id):
         .distinct()
     )
 
-    org_departments = organization.departments.all()
+    org_departments = organization.admin_units_1.all()
 
     participant_ids = list(participants.values_list("id", flat=True))
 
@@ -689,7 +692,7 @@ def user_list(request):
     advisor_group_name = make_group_name_for_site("advisor", site)
     staff_group_name = make_group_name_for_site("staff", site)
     admin_group_name = make_group_name_for_site("admin", site)
-    selected_departments = request.GET.getlist("departments")
+    selected_departments = request.GET.getlist("admin_units_1")
 
     base_qs = (
         User.objects.filter(profile__sites=site, profile__deleted__isnull=True)
@@ -903,7 +906,7 @@ def user_unset_advisor(request, user_id=None):
     profile = crm_user.profile
 
     if request.method == "POST":
-        profile.departments.clear()
+        profile.admin_units_1.clear()
         group = get_group_for_site("advisor", request.site)
         crm_user.groups.remove(group)
         return redirect(reverse("crm-user-details", args=[crm_user.id]))
@@ -1152,20 +1155,22 @@ def project_list(request):
     has_perm_or_403(request.user, "use_crm", request.site)
 
     department_queryset = (
-        geomatics.Department.objects.filter(
+        geomatics.AdministrativeUnit1.objects.filter(
             pk__in=(
                 Project.on_site.for_user(request.user)
                 .order_by("-created_on", "-updated_on")
-                .prefetch_related("commune__department")
-                .values_list("commune__department", flat=True)
+                .prefetch_related("commune__admin_unit_1")
+                .values_list("commune__admin_unit_1", flat=True)
             )
         )
-        | request.user.profile.departments.all()
+        | request.user.profile.admin_units_1.all()
     ).distinct()
 
     region_queryset = (
-        geomatics.Region.objects.filter(departments__in=department_queryset)
-        .prefetch_related("departments")
+        geomatics.AdministrativeUnit0.objects.filter(
+            admin_units_1__in=department_queryset
+        )
+        .prefetch_related("admin_units_1")
         .distinct()
         .order_by("name")
     )
@@ -1179,7 +1184,7 @@ def project_list(request):
     )
 
     context = {
-        "regions": list(RegionSerializer(region_queryset, many=True).data),
+        "regions": list(AdministrativeUnit0Serializer(region_queryset, many=True).data),
         "plugin_columns": plugin_columns,
         "plugin_filters": plugin_filters,
     }
@@ -1331,7 +1336,7 @@ def resource_list(request):
     # has_perm_or_403(request.user, "use_crm", request.site)
     has_perm_or_403(request.user, "manage_resources", request.site)
 
-    departments = list(geomatics.Department.objects.values("code", "name"))
+    departments = list(geomatics.AdministrativeUnit1.objects.values("code", "name"))
 
     categories = list(Category.on_site.values("id", "name").order_by("name"))
 

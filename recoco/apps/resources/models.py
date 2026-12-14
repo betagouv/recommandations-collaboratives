@@ -118,7 +118,7 @@ class ResourceQuerySet(models.QuerySet):
     def limit_area(self, departments):
         """Limit resources that match at least one department"""
         return self.filter(
-            models.Q(departments__in=departments) | models.Q(departments=None)
+            models.Q(admin_units_1__in=departments) | models.Q(admin_units_1=None)
         ).distinct()
 
     def with_ds_annotations(self):
@@ -153,7 +153,7 @@ class ResourceOnSiteManager(CurrentSiteManager, ResourceManagerWithQS):
         "content",
         "category",
         "contacts",
-        "departments",
+        "admin_units_1",
     ),
     follow=("category",),
 )
@@ -243,8 +243,8 @@ class Resource(CloneMixin, models.Model):
         addressbook_models.Contact, blank=True, verbose_name="Contacts associés"
     )
 
-    departments = models.ManyToManyField(
-        geomatics_models.Department,
+    admin_units_1 = models.ManyToManyField(
+        geomatics_models.AdministrativeUnit1,
         blank=True,
         verbose_name="Départements concernés",
     )
@@ -257,7 +257,7 @@ class Resource(CloneMixin, models.Model):
 
     deleted = models.DateTimeField(null=True, blank=True)
 
-    _clone_linked_m2m_fields = ["sites", "contacts", "departments"]
+    _clone_linked_m2m_fields = ["sites", "contacts", "admin_units_1"]
 
     class Meta:
         verbose_name = "ressource"

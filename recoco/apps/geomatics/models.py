@@ -24,48 +24,48 @@ class Country(models.Model):
         return self.name
 
 
-class Region(models.Model):
-    """Represents a Region"""
+class AdministrativeUnit0(models.Model):
+    """Represents a level-0 administrative unit (e.g. a region)"""
 
     country = models.ForeignKey(
         "Country",
         on_delete=models.PROTECT,
-        related_name="regions",
+        related_name="admin_units_0",
     )
 
     code = models.CharField(max_length=5)
     name = models.CharField(max_length=64)
 
     class Meta:
-        verbose_name = "région"
-        verbose_name_plural = "régions"
+        verbose_name = "unité administrative de niveau 0"
+        verbose_name_plural = "unités administratives de niveau 0"
         unique_together = [["country", "code"]]
 
     def __str__(self):  # pragma: nocover
         return self.name
 
 
-class DepartmentManager(models.Manager):
+class AdministrativeUnit1Manager(models.Manager):
     def get_queryset(self):
         return super().get_queryset().order_by("name")
 
 
-class Department(models.Model):
-    """Represents a Department"""
+class AdministrativeUnit1(models.Model):
+    """Represents a level-1 administrative unit (e.g. a department)"""
 
-    objects = DepartmentManager()
+    objects = AdministrativeUnit1Manager()
 
-    region = models.ForeignKey(
-        "Region", on_delete=models.CASCADE, related_name="departments"
+    admin_unit_0 = models.ForeignKey(
+        "AdministrativeUnit0", on_delete=models.CASCADE, related_name="admin_units_1"
     )
 
     code = models.CharField(max_length=5)
     name = models.CharField(max_length=64)
 
     class Meta:
-        verbose_name = "département"
-        verbose_name_plural = "départements"
-        unique_together = [["region", "code"]]
+        verbose_name = "unité administrative de niveau 1"
+        verbose_name_plural = "unités administratives de niveau 1"
+        unique_together = [["admin_unit_0", "code"]]
 
     def __str__(self):  # pragma: nocover
         return self.name
@@ -74,7 +74,7 @@ class Department(models.Model):
 class Commune(models.Model):
     """Represents a Commune"""
 
-    department = models.ForeignKey("Department", on_delete=models.CASCADE)
+    admin_unit_1 = models.ForeignKey("AdministrativeUnit1", on_delete=models.CASCADE)
 
     insee = models.CharField(max_length=5)
     postal = models.CharField(max_length=5)

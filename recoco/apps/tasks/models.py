@@ -350,8 +350,8 @@ class TaskRecommendation(models.Model):
         related_name="task_recommendations",
     )
     text = models.TextField()
-    departments = models.ManyToManyField(
-        geomatics_models.Department,
+    admin_units_1 = models.ManyToManyField(
+        geomatics_models.AdministrativeUnit1,
         blank=True,
         verbose_name="Départements concernés",
     )

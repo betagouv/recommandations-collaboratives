@@ -1,39 +1,46 @@
 from rest_framework import serializers
 
-from .models import Commune, Department, Region
+from .models import AdministrativeUnit0, AdministrativeUnit1, Commune
 
 
-class RegionNestedSerializer(serializers.ModelSerializer):
+class AdministrativeUnit0NestedSerializer(serializers.ModelSerializer):
     class Meta:
-        model = Region
+        model = AdministrativeUnit0
         fields = ["name", "code"]
 
 
-class DepartmentSerializer(serializers.ModelSerializer):
+class AdministrativeUnit1Serializer(serializers.ModelSerializer):
     class Meta:
-        model = Department
-        fields = ["name", "code", "region"]
+        model = AdministrativeUnit1
+        fields = ["name", "code", "admin_unit_0"]
 
-    region = RegionNestedSerializer(read_only=True)
+    admin_unit_0 = AdministrativeUnit0NestedSerializer(read_only=True)
 
 
-class DepartmentNestedSerializer(serializers.ModelSerializer):
+class AdministrativeUnit1NestedSerializer(serializers.ModelSerializer):
     class Meta:
-        model = Department
+        model = AdministrativeUnit1
         fields = ["name", "code"]
 
 
 class CommuneSerializer(serializers.ModelSerializer):
     class Meta:
         model = Commune
-        fields = ["name", "insee", "postal", "department", "latitude", "longitude"]
+        fields = [
+            "name",
+            "insee",
+            "postal",
+            "admin_unit_1",
+            "latitude",
+            "longitude",
+        ]
 
-    department = DepartmentSerializer(read_only=True)
+    admin_unit_1 = AdministrativeUnit1Serializer(read_only=True)
 
 
-class RegionSerializer(serializers.ModelSerializer):
+class AdministrativeUnit0Serializer(serializers.ModelSerializer):
     class Meta:
-        model = Region
-        fields = ["name", "code", "departments"]
+        model = AdministrativeUnit0
+        fields = ["name", "code", "admin_units_1"]
 
-    departments = DepartmentNestedSerializer(read_only=True, many=True)
+    admin_units_1 = AdministrativeUnit1NestedSerializer(read_only=True, many=True)

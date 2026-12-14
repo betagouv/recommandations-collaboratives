@@ -86,7 +86,7 @@ class ProjectDetailBaseView(LoginRequiredMixin, DetailView):
         return get_object_or_404(
             models.Project.objects.filter(sites=self.request.site)
             .with_unread_notifications(user_id=self.request.user.id)
-            .select_related("commune__department")
+            .select_related("commune__admin_unit_1")
             .prefetch_related("project_creation_requests"),
             pk=self.pk,
         )

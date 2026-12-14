@@ -8,14 +8,14 @@ class CountryAdmin(admin.ModelAdmin):
     pass
 
 
-@admin.register(models.Region)
-class RegionAdmin(admin.ModelAdmin):
+@admin.register(models.AdministrativeUnit0)
+class AdministrativeUnit0Admin(admin.ModelAdmin):
     list_display = ["name", "code", "country"]
     list_filter = ["country"]
 
 
-@admin.register(models.Department)
-class DepartmentAdmin(admin.ModelAdmin):
+@admin.register(models.AdministrativeUnit1)
+class AdministrativeUnit1Admin(admin.ModelAdmin):
     pass
 
 

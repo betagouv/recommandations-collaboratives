@@ -78,12 +78,12 @@ project_mapping_fields: list[MappingField] = [
     MappingField(
         id="project.department_code",
         label="Code du département",
-        lookup="commune.department.code",
+        lookup="commune.admin_unit_1.code",
     ),
     MappingField(
         id="project.region_code",
         label="Code de la région",
-        lookup="commune.department.region.code",
+        lookup="commune.admin_unit_1.admin_unit_0.code",
     ),
     MappingField(
         id="project.postal_and_insee_codes",
