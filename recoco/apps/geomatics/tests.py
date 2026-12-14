@@ -174,7 +174,10 @@ def make_merge_csv(*rows):
 @pytest.fixture
 def dept_39(db):
     region = baker.make(
-        models.AdministrativeUnit0, code="84", name="Bourgogne-Franche-Comté"
+        models.AdministrativeUnit0,
+        code="84",
+        name="Bourgogne-Franche-Comté",
+        country=get_france(),
     )
     return baker.make(
         models.AdministrativeUnit1, code="39", name="Jura", admin_unit_0=region

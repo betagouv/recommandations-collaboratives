@@ -30,6 +30,8 @@ class AdministrativeUnit1ViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
     serializer_class = AdministrativeUnit1Serializer
+    # shortcut: code is unique per parent only, fine while France is the only
+    # country; switch to id or a country-scoped route when adding one
     lookup_field = "code"
 
 
@@ -40,6 +42,8 @@ class AdministrativeUnit0ViewSet(viewsets.ReadOnlyModelViewSet):
         ).order_by("name")
 
     serializer_class = AdministrativeUnit0Serializer
+    # shortcut: code is unique per parent only, fine while France is the only
+    # country; switch to id or a country-scoped route when adding one
     lookup_field = "code"
 
 
