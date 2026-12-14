@@ -239,18 +239,18 @@ def test_crm_user_list_filters_on_other_role(request, client):
 def test_crm_user_list_filters_on_departments(request, client):
     site = get_current_site(request)
 
-    dpt_nord = baker.make(geomatics.Department, code="59", name="Nord")
-    dpt_allier = baker.make(geomatics.Department, code="03", name="Allier")
+    dpt_nord = baker.make(geomatics.AdministrativeUnit1, code="59", name="Nord")
+    dpt_allier = baker.make(geomatics.AdministrativeUnit1, code="03", name="Allier")
 
     user_a = baker.make(auth_models.User)
     user_a.profile.sites.add(site)
-    user_a.profile.departments.add(dpt_allier)
+    user_a.profile.admin_units_1.add(dpt_allier)
 
     user_b = baker.make(auth_models.User)
     user_b.profile.sites.add(site)
-    user_b.profile.departments.add(dpt_nord)
+    user_b.profile.admin_units_1.add(dpt_nord)
 
-    url = reverse("crm-user-list") + "?departments=59"
+    url = reverse("crm-user-list") + "?admin_units_1=59"
 
     with login(client) as user:
         assign_perm("use_crm", user, site)
@@ -772,7 +772,7 @@ def test_crm_user_set_advisor_page_with_permission(request, client):
 def test_crm_user_set_advisor_processing(request, client):
     site = get_current_site(request)
 
-    departments = baker.make(geomatics.Department, _quantity=4)
+    departments = baker.make(geomatics.AdministrativeUnit1, _quantity=4)
 
     end_user = baker.make(auth_models.User)
     end_user.profile.sites.add(site)
@@ -780,7 +780,7 @@ def test_crm_user_set_advisor_processing(request, client):
     url = reverse("crm-user-set-advisor", args=[end_user.id])
 
     selected = [d.code for d in departments[1:3]]
-    data = {"departments": selected}
+    data = {"admin_units_1": selected}
 
     with login(client) as user:
         assign_perm("use_crm", user, site)
@@ -794,7 +794,7 @@ def test_crm_user_set_advisor_processing(request, client):
     group = get_group_for_site("advisor", site)
     assert group in end_user.groups.all()
 
-    user_dpts = (d.code for d in end_user.profile.departments.all())
+    user_dpts = (d.code for d in end_user.profile.admin_units_1.all())
     assert set(user_dpts) == set(selected)
 
 
@@ -837,11 +837,11 @@ def test_crm_user_unset_advisor_page_with_permission(request, client):
 def test_crm_user_unset_advisor_processing(request, client):
     site = get_current_site(request)
 
-    departments = baker.make(geomatics.Department, _quantity=2)
+    departments = baker.make(geomatics.AdministrativeUnit1, _quantity=2)
 
     end_user = baker.make(auth_models.User)
     end_user.profile.sites.add(site)
-    end_user.profile.departments.set(departments)
+    end_user.profile.admin_units_1.set(departments)
     group = get_group_for_site("advisor", site)
     end_user.groups.add(group)
 
@@ -858,7 +858,7 @@ def test_crm_user_unset_advisor_processing(request, client):
 
     assert end_user.groups.count() == 0
 
-    assert end_user.profile.departments.count() == 0
+    assert end_user.profile.admin_units_1.count() == 0
 
 
 ########################################################################

@@ -67,7 +67,7 @@ def load_commune(row):
     region = get_region(row["reg_code"], row["reg_nom"])
     department = get_department(region, row["dep_code"], row["dep_nom"])
     commune, created = models.Commune.objects.get_or_create(
-        department=department,
+        admin_unit_1=department,
         insee=row["code_insee"],
         postal=row.get("code_postal", "") or "",
         defaults={
@@ -93,7 +93,7 @@ def get_france():
 
 @lru_cache(maxsize=None)
 def get_region(code, name):
-    region, _ = models.Region.objects.get_or_create(
+    region, _ = models.AdministrativeUnit0.objects.get_or_create(
         code=code, defaults={"name": name, "country": get_france()}
     )
     return region
@@ -101,8 +101,8 @@ def get_region(code, name):
 
 @lru_cache(maxsize=None)
 def get_department(region, code, name):
-    departement, _ = models.Department.objects.get_or_create(
-        code=code, defaults={"name": name, "region": region}
+    departement, _ = models.AdministrativeUnit1.objects.get_or_create(
+        code=code, defaults={"name": name, "admin_unit_0": region}
     )
     return departement
 

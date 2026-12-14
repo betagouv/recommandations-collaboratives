@@ -27,16 +27,16 @@ class OrganizationFilter(django_filters.FilterSet):
         lookup_expr="icontains",
     )
 
-    departments = django_filters.ModelMultipleChoiceFilter(
+    admin_units_1 = django_filters.ModelMultipleChoiceFilter(
         label="Départements concernés",
-        field_name="departments__code",
+        field_name="admin_units_1__code",
         to_field_name="code",
-        queryset=geomatics_models.Department.objects.all(),
+        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
     )
 
     class Meta:
         model = addressbook_models.Organization
-        fields = ["name", "departments"]
+        fields = ["name", "admin_units_1"]
 
 
 class UserFilter(django_filters.FilterSet):
@@ -63,11 +63,11 @@ class UserFilter(django_filters.FilterSet):
         widget=forms.widgets.RadioSelect,
     )
 
-    departments = django_filters.ModelMultipleChoiceFilter(
+    admin_units_1 = django_filters.ModelMultipleChoiceFilter(
         label="Départements conseillés",
-        field_name="profile__departments__code",
+        field_name="profile__admin_units_1__code",
         to_field_name="code",
-        queryset=geomatics_models.Department.objects.all(),
+        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
     )
 
     inactive = django_filters.BooleanFilter(

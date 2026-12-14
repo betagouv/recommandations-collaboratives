@@ -17,7 +17,7 @@ class OrganizationForm(forms.ModelForm):
 
     class Meta:
         model = models.Organization
-        fields = ["name", "departments"]
+        fields = ["name", "admin_units_1"]
 
 
 @login_required
@@ -36,10 +36,10 @@ def organization_create(request):
         form = OrganizationForm(request.POST, instance=organization)
         if form.is_valid():
             name = form.cleaned_data.get("name")
-            departments = form.cleaned_data.get("departments")
+            departments = form.cleaned_data.get("admin_units_1")
             organization = models.Organization.get_or_create(name=name)
             organization.sites.add(request.site)
-            organization.departments.add(*departments)
+            organization.admin_units_1.add(*departments)
             organization.save()
             return redirect(
                 reverse("addressbook-organization-details", args=(organization.pk,))
@@ -79,7 +79,7 @@ def organization_list(request):
     organizations = (
         models.Organization.on_site.with_contacts_only()
         .order_by("name")
-        .prefetch_related("departments")
+        .prefetch_related("admin_units_1")
     )
 
     return render(

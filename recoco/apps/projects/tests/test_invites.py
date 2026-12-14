@@ -113,7 +113,7 @@ def test_assigned_advisor_can_invite_collaborator_to_project(request, client):
 @pytest.mark.django_db
 def test_regional_actor_can_invite_collaborator_to_project(request, client):
     commune = Recipe(geomatics.Commune).make()
-    Recipe(geomatics.Department).make()
+    Recipe(geomatics.AdministrativeUnit1).make()
 
     current_site = get_current_site(request)
     baker.make(home_models.SiteConfiguration, site=current_site)
@@ -130,7 +130,7 @@ def test_regional_actor_can_invite_collaborator_to_project(request, client):
 
     with login(client, groups=["example_com_advisor"]) as user:
         user.profile.sites.add(current_site)
-        user.profile.departments.set([project.commune.department.pk])
+        user.profile.admin_units_1.set([project.commune.admin_unit_1.pk])
 
         response = client.post(url, data=data)
 
@@ -142,7 +142,7 @@ def test_regional_actor_can_invite_collaborator_to_project(request, client):
 @pytest.mark.django_db
 def test_staff_can_invite_collaborator_to_project(request, client):
     commune = Recipe(geomatics.Commune).make()
-    Recipe(geomatics.Department).make()
+    Recipe(geomatics.AdministrativeUnit1).make()
 
     current_site = get_current_site(request)
     baker.make(home_models.SiteConfiguration, site=current_site)
@@ -256,7 +256,7 @@ def test_assigned_advisor_can_invite_advisor_to_project(request, client):
 @pytest.mark.django_db
 def test_regional_actor_can_invite_advisor_to_project(request, client):
     commune = Recipe(geomatics.Commune).make()
-    Recipe(geomatics.Department).make()
+    Recipe(geomatics.AdministrativeUnit1).make()
 
     current_site = get_current_site(request)
     baker.make(home_models.SiteConfiguration, site=current_site)
@@ -273,7 +273,7 @@ def test_regional_actor_can_invite_advisor_to_project(request, client):
 
     with login(client, groups=["example_com_advisor"]) as user:
         user.profile.sites.add(current_site)
-        user.profile.departments.set([project.commune.department.pk])
+        user.profile.admin_units_1.set([project.commune.admin_unit_1.pk])
 
         response = client.post(url, data=data)
 
@@ -285,7 +285,7 @@ def test_regional_actor_can_invite_advisor_to_project(request, client):
 @pytest.mark.django_db
 def test_staff_can_invite_advisor_to_project(request, client):
     commune = Recipe(geomatics.Commune).make()
-    Recipe(geomatics.Department).make()
+    Recipe(geomatics.AdministrativeUnit1).make()
 
     current_site = get_current_site(request)
     baker.make(home_models.SiteConfiguration, site=current_site)

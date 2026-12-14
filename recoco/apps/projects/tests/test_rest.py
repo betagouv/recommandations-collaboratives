@@ -87,8 +87,8 @@ def test_project_list_includes_only_projects_in_switchtender_departments(
         site=site,
         status="READY",
         commune__name="Ma Comune",
-        commune__department__code="01",
-        commune__department__name="Mon Departement",
+        commune__admin_unit_1__code="01",
+        commune__admin_unit_1__name="Mon Departement",
         name="Mon project",
     )
 
@@ -119,7 +119,7 @@ def test_project_list_includes_only_projects_in_switchtender_departments(
     make_project(  # unwanted project
         site=site,
         status="READY",
-        commune__department__code="02",
+        commune__admin_unit_1__code="02",
     )
 
     utils.assign_advisor(user, project, site)
@@ -369,7 +369,7 @@ def test_project_list_search_filter_departments(request, api_client):
         commune__name="Maville",
         commune__postal="99666",
         commune__insee="AZ37",
-        commune__department__code="62",
+        commune__admin_unit_1__code="62",
     )
 
     # honeypot one
@@ -380,7 +380,7 @@ def test_project_list_search_filter_departments(request, api_client):
         commune__name="Autreville",
         commune__postal="99333",
         commune__insee="28838",
-        commune__department__code="10",
+        commune__admin_unit_1__code="10",
     )
 
     api_client.force_authenticate(user=user)
@@ -392,16 +392,16 @@ def test_project_list_search_filter_departments(request, api_client):
     assert len(response.data["results"]) == 2
 
     # cumulative query FTS+filter
-    response = api_client.get(f"{url}?search=niceproject&departments=62")
+    response = api_client.get(f"{url}?search=niceproject&admin_units_1=62")
     assert response.status_code == 200
     assert len(response.data["results"]) == 1
 
     # Multiple departments
-    response = api_client.get(f"{url}?departments=10&departments=62")
+    response = api_client.get(f"{url}?admin_units_1=10&admin_units_1=62")
     assert response.status_code == 200
     assert len(response.data["results"]) == 2
 
-    response = api_client.get(f"{url}?departments=10&departments=33")
+    response = api_client.get(f"{url}?admin_units_1=10&admin_units_1=33")
     assert response.status_code == 200
     assert len(response.data["results"]) == 1
 
@@ -595,8 +595,8 @@ def create_project_with_notifications(site, user, make_project):
         site=site,
         status="READY",
         commune__name="Ma Comune",
-        commune__department__code="01",
-        commune__department__name="Mon Departement",
+        commune__admin_unit_1__code="01",
+        commune__admin_unit_1__name="Mon Departement",
         name="Mon project",
     )
 
@@ -1187,7 +1187,7 @@ def test_user_project_status_contains_only_my_projects(
         site=site,
         status="READY",
         commune__name="Ma Comune",
-        commune__department__name="Mon Departement",
+        commune__admin_unit_1__name="Mon Departement",
         name="Mon project",
     )
     mine = baker.make(models.UserProjectStatus, user=user, site=site, project=project)
@@ -1300,13 +1300,13 @@ def test_user_project_status_dont_list_unmoderated_projects_for_regional_advisor
 ):
     project = make_project(
         site=get_current_site(request),
-        commune__department__code="01",
+        commune__admin_unit_1__code="01",
         status="DRAFT",
     )
 
     group = auth_models.Group.objects.get(name="example_com_advisor")
     user = baker.make(auth_models.User, groups=[group])
-    user.profile.departments.add(project.commune.department)
+    user.profile.admin_units_1.add(project.commune.admin_unit_1)
 
     api_client.force_authenticate(user=user)
     url = reverse("userprojectstatus-list")
@@ -1320,13 +1320,13 @@ def test_user_project_status_dont_list_unmoderated_projects_for_regional_advisor
 def test_advisor_access_new_regional_project_status(request, api_client, make_project):
     project = make_project(
         site=get_current_site(request),
-        commune__department__code="01",
+        commune__admin_unit_1__code="01",
         status="TO_PROCESS",
     )
 
     group = auth_models.Group.objects.get(name="example_com_advisor")
     user = baker.make(auth_models.User, groups=[group])
-    user.profile.departments.add(project.commune.department)
+    user.profile.admin_units_1.add(project.commune.admin_unit_1)
 
     api_client.force_authenticate(user=user)
     url = reverse("userprojectstatus-list")
@@ -1344,12 +1344,12 @@ def test_advisor_access_makes_no_user_project_status_duplicate(
 ):
     project = make_project(
         site=get_current_site(request),
-        commune__department__code="01",
+        commune__admin_unit_1__code="01",
     )
 
     group = auth_models.Group.objects.get(name="example_com_advisor")
     user = baker.make(auth_models.User, groups=[group])
-    user.profile.departments.add(project.commune.department)
+    user.profile.admin_units_1.add(project.commune.admin_unit_1)
 
     baker.make(
         models.UserProjectStatus,

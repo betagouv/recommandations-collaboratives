@@ -7,7 +7,7 @@ from model_bakery import baker
 
 from recoco.utils import login
 
-from ...geomatics.models import Department
+from ...geomatics.models import AdministrativeUnit1
 from ..models import Contact, Organization
 
 
@@ -154,24 +154,24 @@ def test_organization_start_with_filter(
 @pytest.mark.parametrize(
     "query_params,expected_result",
     [
-        ("departments=31", ["vador"]),
-        ("departments=31&departments=14", ["vador", "obiwan"]),
-        ("departments=33", ["obiwan"]),
-        ("departments=69", []),
+        ("admin_units_1=31", ["vador"]),
+        ("admin_units_1=31&admin_units_1=14", ["vador", "obiwan"]),
+        ("admin_units_1=33", ["obiwan"]),
+        ("admin_units_1=69", []),
     ],
 )
 @pytest.mark.django_db
 def test_organization_department(
     api_client, staff_user, current_site, query_params, expected_result
 ):
-    dept_corusant = baker.make(Department, code=33, name="Corusant")
-    dept_yavin = baker.make(Department, code=14, name="Yavin")
-    dept_tatoine = baker.make(Department, code=31, name="Tatoine")
+    dept_corusant = baker.make(AdministrativeUnit1, code=33, name="Corusant")
+    dept_yavin = baker.make(AdministrativeUnit1, code=14, name="Yavin")
+    dept_tatoine = baker.make(AdministrativeUnit1, code=31, name="Tatoine")
 
     jedi_organization = baker.make(
         Organization, name="Conseil des Jedi", sites=[current_site]
     )
-    jedi_organization.departments.add(dept_corusant, dept_yavin)
+    jedi_organization.admin_units_1.add(dept_corusant, dept_yavin)
     baker.make(
         Contact,
         first_name="obiwan",
@@ -182,7 +182,7 @@ def test_organization_department(
     sith_organization = baker.make(
         Organization, name="Empire Sith", sites=[current_site]
     )
-    sith_organization.departments.add(dept_tatoine)
+    sith_organization.admin_units_1.add(dept_tatoine)
     baker.make(
         Contact,
         first_name="vador",

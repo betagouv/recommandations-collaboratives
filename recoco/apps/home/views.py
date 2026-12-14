@@ -46,7 +46,7 @@ from django.views.generic.base import TemplateView
 from notifications.signals import notify
 
 from recoco import verbs
-from recoco.apps.geomatics.models import Department
+from recoco.apps.geomatics.models import AdministrativeUnit1
 from recoco.apps.projects import models as projects
 from recoco.apps.projects.utils import (
     can_administrate_project,
@@ -337,8 +337,8 @@ def advisor_access_request_view(request: HttpRequest) -> HttpResponse:
         AdvisorAccessRequest.objects.filter(user=user, site=request.site)
         .prefetch_related(
             Prefetch(
-                "departments",
-                queryset=Department.objects.order_by("code"),
+                "admin_units_1",
+                queryset=AdministrativeUnit1.objects.order_by("code"),
             )
         )
         .select_related("user")
@@ -347,13 +347,13 @@ def advisor_access_request_view(request: HttpRequest) -> HttpResponse:
 
     departments = [
         {"name": d.name, "code": d.code}
-        for d in Department.objects.exclude(code="").order_by("code")
+        for d in AdministrativeUnit1.objects.exclude(code="").order_by("code")
     ]
 
     selected_departments = (
         [
             department.code
-            for department in advisor_access_request.departments.order_by("code")
+            for department in advisor_access_request.admin_units_1.order_by("code")
         ]
         if advisor_access_request
         else []
@@ -364,7 +364,7 @@ def advisor_access_request_view(request: HttpRequest) -> HttpResponse:
             return redirect(redirect_url)
 
         form = AdvisorAccessRequestForm()
-        form.fields["departments"].initial = selected_departments
+        form.fields["admin_units_1"].initial = selected_departments
 
     if request.method == "POST":
         form = AdvisorAccessRequestForm(request.POST)
@@ -378,7 +378,7 @@ def advisor_access_request_view(request: HttpRequest) -> HttpResponse:
             advisor_access_request.comment = form.cleaned_data.get("comment", "")
             advisor_access_request.save()
 
-            advisor_access_request.departments.set(form.cleaned_data["departments"])
+            advisor_access_request.admin_units_1.set(form.cleaned_data["admin_units_1"])
 
             if new_request:
                 notify.send(
@@ -442,8 +442,8 @@ class AdvisorAccessRequestPendingView(LoginRequiredMixin, TemplateView):
             )
             .prefetch_related(
                 Prefetch(
-                    "departments",
-                    queryset=Department.objects.order_by("code"),
+                    "admin_units_1",
+                    queryset=AdministrativeUnit1.objects.order_by("code"),
                 )
             )
             .select_related("user")
@@ -458,7 +458,7 @@ def advisor_access_request_moderator_view(
     is_project_moderator_or_403(request.user, request.site)
 
     advisor_access_request = get_object_or_404(
-        AdvisorAccessRequest.on_site.prefetch_related("departments").select_related(
+        AdvisorAccessRequest.on_site.prefetch_related("admin_units_1").select_related(
             "user"
         ),
         pk=advisor_access_request_id,
@@ -466,11 +466,11 @@ def advisor_access_request_moderator_view(
 
     departments = [
         {"name": d.name, "code": d.code}
-        for d in Department.objects.exclude(code="").order_by("code")
+        for d in AdministrativeUnit1.objects.exclude(code="").order_by("code")
     ]
 
     selected_departments = [
-        department.code for department in advisor_access_request.departments.all()
+        department.code for department in advisor_access_request.admin_units_1.all()
     ]
 
     redirect_url = reverse("projects-moderation-list")
@@ -480,9 +480,9 @@ def advisor_access_request_moderator_view(
             return redirect(redirect_url)
 
         form = AdvisorAccessRequestForm()
-        form.fields["departments"].initial = selected_departments
+        form.fields["admin_units_1"].initial = selected_departments
         form.fields["comment"].initial = advisor_access_request.comment
-        if advisor_access_request.departments.count() > 0:
+        if advisor_access_request.admin_units_1.count() > 0:
             form.fields["advisor_access_type"].initial = "Regional"
         else:
             form.fields["advisor_access_type"].initial = "National"
@@ -490,7 +490,7 @@ def advisor_access_request_moderator_view(
     if request.method == "POST":
         form = AdvisorAccessRequestForm(request.POST)
         if form.is_valid():
-            advisor_access_request.departments.set(form.cleaned_data["departments"])
+            advisor_access_request.admin_units_1.set(form.cleaned_data["admin_units_1"])
             messages.add_message(
                 request,
                 messages.SUCCESS,

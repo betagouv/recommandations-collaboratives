@@ -6,8 +6,8 @@ from recoco.utils import strip_accents
 class OrganizationSearchAdapter(SearchAdapter):
     fields = (
         "name",
-        "departments__name",
-        "departments__code",
+        "admin_units_1__name",
+        "admin_units_1__code",
     )
 
     def prepare_content(self, content):
@@ -23,10 +23,10 @@ class ContactSearchAdapter(SearchAdapter):
         "division",
         "organization__name",
         "organization__group__name",
-        "organization__departments__name",
-        "organization__departments__code",
-        "organization__departments__region__name",
-        "organization__departments__region__code",
+        "organization__admin_units_1__name",
+        "organization__admin_units_1__code",
+        "organization__admin_units_1__admin_unit_0__name",
+        "organization__admin_units_1__admin_unit_0__code",
     )
 
     def prepare_content(self, content):

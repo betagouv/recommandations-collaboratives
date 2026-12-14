@@ -35,10 +35,10 @@ def commune():
         postal="64100",
         latitude=43.4933,
         longitude=-1.4753,
-        department__code="64",
-        department__name="Pyrénées-Atlantiques",
-        department__region__code="75",
-        department__region__name="Nouvelle-Aquitaine",
+        admin_unit_1__code="64",
+        admin_unit_1__name="Pyrénées-Atlantiques",
+        admin_unit_1__admin_unit_0__code="75",
+        admin_unit_1__admin_unit_0__name="Nouvelle-Aquitaine",
     )
 
 
@@ -113,10 +113,10 @@ def serialized_project(project, organization):
             "name": "Bayonne",
             "insee": "64102",
             "postal": "64100",
-            "department": {
+            "admin_unit_1": {
                 "name": "Pyrénées-Atlantiques",
                 "code": "64",
-                "region": {
+                "admin_unit_0": {
                     "name": "Nouvelle-Aquitaine",
                     "code": "75",
                 },

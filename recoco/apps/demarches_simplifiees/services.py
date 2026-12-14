@@ -22,7 +22,7 @@ def find_ds_resource_for_project(
 ) -> DSResource | None:
     if project.commune:
         return resource.dsresource_set.filter(
-            departments=project.commune.department
+            admin_units_1=project.commune.admin_unit_1
         ).first()
 
 

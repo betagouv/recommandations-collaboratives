@@ -45,14 +45,14 @@ router.register(
     basename="resource-addons",
 )
 router.register(
-    r"departments",
-    geomatics_rest.DepartmentViewSet,
-    basename="departments",
+    r"admin-units-0",
+    geomatics_rest.AdministrativeUnit0ViewSet,
+    basename="admin-units-0",
 )
 router.register(
-    r"regions",
-    geomatics_rest.RegionViewSet,
-    basename="regions",
+    r"admin-units-1",
+    geomatics_rest.AdministrativeUnit1ViewSet,
+    basename="admin-units-1",
 )
 router.register(
     r"communes",
@@ -141,9 +141,9 @@ api_urls = [
         name="projects-list",
     ),
     # path(
-    #     "projects/my_departments",
+    #     "projects/my_admin_units_1",
     #     projects_rest.ProjectDepartmentList.as_view(),
-    #     name="projects-list-my-departments",
+    #     name="projects-list-my-admin-units-1",
     # ),
     path(
         "userprojectstatus/<int:pk>/",

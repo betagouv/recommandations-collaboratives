@@ -141,8 +141,8 @@ def merge_communes(filename, dry_run, stdout):
 
         dept_code = dept_code_from_insee(new_insee)
         try:
-            dept = geomatics_models.Department.objects.get(code=dept_code)
-        except geomatics_models.Department.DoesNotExist:
+            dept = geomatics_models.AdministrativeUnit1.objects.get(code=dept_code)
+        except geomatics_models.AdministrativeUnit1.DoesNotExist:
             stdout.write(
                 f"WARNING: department {dept_code} not found for commune {new_insee}, skipping"
             )
@@ -172,7 +172,7 @@ def merge_communes(filename, dry_run, stdout):
                     insee=new_insee,
                     postal=new_postal,
                     name=new_name,
-                    department=dept,
+                    admin_unit_1=dept,
                 )
             created += 1
 
