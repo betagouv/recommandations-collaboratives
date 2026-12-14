@@ -44,24 +44,14 @@
 # `home_userprofile_departments.department_id`. Postgres refuses *any*
 # schema change to a column a materialized view depends on - not just
 # DROP COLUMN, ALTER COLUMN TYPE too - so that view (base + one per site)
-# has to be dropped immediately before repointing that specific table and
-# recreated immediately after, both directions.
+# is dropped immediately before repointing that specific table, and NOT
+# recreated here: home.0058 rebuilds the users views once the through
+# table has been renamed.
 
-from django.conf import settings
-from django.contrib.sites.models import Site
 from django.db import migrations, models
 from django.db.models import BigIntegerField, OuterRef, Subquery
 from django.db.models.functions import Cast
 import django.db.models.deletion
-
-from recoco.apps.metrics.processor import MaterializedView
-
-
-def get_users_materialized_view():
-    for spec in settings.METRICS_MATERIALIZED_VIEWS_SPEC:
-        if spec.get("name") == "users":
-            return MaterializedView.from_spec(spec=spec)
-    raise RuntimeError("No 'users' materialized view spec found")
 
 
 def drop_materialized_views_depending_on(cursor, table, column):
@@ -71,9 +61,8 @@ def drop_materialized_views_depending_on(cursor, table, column):
     (renamed/decommissioned sites, older view names no longer in the spec)
     that a spec-and-Site-driven drop would silently miss, and Postgres
     refuses to ALTER a column any of them still reference, tracked or not.
-    Nothing here is recreated from this generic pass - only
-    recreate_users_materialized_view (spec + current Site rows) rebuilds
-    what should actually still exist.
+    Nothing here is recreated: home.0058 rebuilds the users views once the
+    through table has been renamed.
     """
     cursor.execute(
         """
@@ -99,16 +88,6 @@ def drop_materialized_views_depending_on(cursor, table, column):
     # its own, since they all depend on the same source column.
     for schema, view in cursor.fetchall():
         cursor.execute(f"DROP MATERIALIZED VIEW {schema}.{view} CASCADE")
-
-
-def recreate_users_materialized_view(cursor):
-    mv = get_users_materialized_view()
-    mv.set_cursor(cursor)
-    mv.create()
-    mv.refresh()
-    for site in Site.objects.order_by("id"):
-        mv.create_for_site(site=site)
-        mv.refresh_for_site(site=site)
 
 
 # Every model whose column(s) reference Department, as (app_label,
@@ -377,8 +356,6 @@ def add_surrogate_pks(apps, schema_editor):
                     cursor, "home_userprofile_departments", "department_id"
                 )
             repoint_fk(cursor, model, column, Department, "geomatics_department")
-            if is_user_profile:
-                recreate_users_materialized_view(cursor)
 
         # 2. Nothing references the old `code` primary keys anymore: drop
         #    them and promote `id` to be the real primary key.
@@ -444,21 +421,10 @@ def remove_surrogate_pks(apps, schema_editor):
                 apps, app_label, model_name, field_name
             )
             if (app_label, model_name) == ("home", "userprofile"):
-                # Not recreated here: recreate_users_materialized_view
-                # builds its SQL from the *currently loaded* models.py
-                # (sql_queries/users.py, via the live ORM), which already
-                # assumes the post-migration, id-based FK shape - it can
-                # only ever generate a query matching that shape,
-                # regardless of which direction this migration is
-                # running. Recreating it here, mid-reversal, while the
-                # column is transiently back to varchar/code, would
-                # build a query that doesn't match the schema it's
-                # running against. A real rollback pairs this reversal
-                # with reverting the codebase too (standard Django
-                # migration practice) - at that point the *older*
-                # sql_queries/users.py is what's loaded, and recreating
-                # the view is that older code's concern, not this
-                # migration's.
+                # The views are dropped on the way through this migration,
+                # and home.0058 rebuilds them. On a real rollback the
+                # codebase is reverted too (standard Django practice), and
+                # the older sql_queries/users.py recreates them.
                 drop_materialized_views_depending_on(
                     cursor, "home_userprofile_departments", "department_id"
                 )

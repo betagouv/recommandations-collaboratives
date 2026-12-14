@@ -94,7 +94,7 @@ def get_france():
 @lru_cache(maxsize=None)
 def get_region(code, name):
     region, _ = models.AdministrativeUnit0.objects.get_or_create(
-        code=code, defaults={"name": name, "country": get_france()}
+        code=code, country=get_france(), defaults={"name": name}
     )
     return region
 
@@ -102,7 +102,7 @@ def get_region(code, name):
 @lru_cache(maxsize=None)
 def get_department(region, code, name):
     departement, _ = models.AdministrativeUnit1.objects.get_or_create(
-        code=code, defaults={"name": name, "admin_unit_0": region}
+        code=code, admin_unit_0=region, defaults={"name": name}
     )
     return departement
 
