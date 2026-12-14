@@ -250,8 +250,6 @@ class TaskNotificationViewSet(
     API endpoint for Task
     """
 
-    serializer_class = TaskNotificationSerializer
-    permission_classes = [permissions.IsAuthenticated]
     queryset = notifications_models.Notification.objects.none()
 
     def get_queryset(self):

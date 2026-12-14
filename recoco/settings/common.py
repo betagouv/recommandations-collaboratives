@@ -512,8 +512,8 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
-    # the schema itself and the DRF API root are not API endpoint
-    "EXCLUDE_PATH_PATTERNS": [r"^/api/schema", r"^/api$"],
+    # the schema endpoint itself is not part of the API surface
+    "SERVE_INCLUDE_SCHEMA": False,
     # give the colliding "status" enums their real names (otherwise they are
     # generated as Status4f9Enum etc.)
     "ENUM_NAME_OVERRIDES": {

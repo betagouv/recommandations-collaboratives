@@ -126,23 +126,23 @@ class ProjectSerializer(
     longitude = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.IntegerField)
-    def get_recommendation_count(self, obj) -> int:
+    def get_recommendation_count(self, obj):
         return task_models.Task.on_site.published().filter(project=obj).count()
 
     @extend_schema_field(serializers.IntegerField)
-    def get_public_message_count(self, obj) -> int:
+    def get_public_message_count(self, obj):
         return conversation_models.Message.not_deleted.filter(project=obj).count()
 
     @extend_schema_field(serializers.IntegerField)
-    def get_private_message_count(self, obj) -> int:
+    def get_private_message_count(self, obj):
         return Note.on_site.private().filter(project=obj).count()
 
     @extend_schema_field(serializers.FloatField)
-    def get_latitude(self, obj) -> float | None:
+    def get_latitude(self, obj):
         return obj.location_y
 
     @extend_schema_field(serializers.FloatField)
-    def get_longitude(self, obj) -> float | None:
+    def get_longitude(self, obj):
         return obj.location_x
 
     advisors_note = serializers.SerializerMethodField()
@@ -158,7 +158,7 @@ class ProjectSerializer(
     orga_owner = SerializerMethodField()
 
     @extend_schema_field(serializers.CharField)
-    def get_orga_owner(self, obj) -> str:
+    def get_orga_owner(self, obj):
         return (
             obj.owner.profile.organization.name
             if obj.owner and obj.owner.profile.organization
@@ -207,7 +207,7 @@ class UserProjectSerializer(ProjectSerializer):
     is_switchtender = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.BooleanField)
-    def get_is_switchtender(self, obj) -> bool:
+    def get_is_switchtender(self, obj):
         # FIXME check that we should reduce switchteders to current site
         request = self.context.get("request")
         return request.user in obj.switchtenders.all()
@@ -215,7 +215,7 @@ class UserProjectSerializer(ProjectSerializer):
     is_observer = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.BooleanField)
-    def get_is_observer(self, obj) -> bool:
+    def get_is_observer(self, obj):
         request = self.context.get("request")
         return request.user.pk in obj.switchtender_sites.on_site().filter(
             is_observer=True
@@ -224,7 +224,7 @@ class UserProjectSerializer(ProjectSerializer):
     notifications = serializers.SerializerMethodField()
 
     @extend_schema_field(ProjectNotificationsSerializer)
-    def get_notifications(self, obj) -> dict:
+    def get_notifications(self, obj):
         request = self.context.get("request")
 
         notifications = notifications_models.Notification.on_site.filter(

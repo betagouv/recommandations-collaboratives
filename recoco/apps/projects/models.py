@@ -1062,7 +1062,7 @@ class Document(models.Model):
         return os.path.basename(self.the_file.name)
 
     def feed_label(self):
-        return self.filename() if self.the_file else self.the_link
+        return self.filename if self.the_file else self.the_link
 
     deleted = models.DateTimeField(null=True, blank=True)
 

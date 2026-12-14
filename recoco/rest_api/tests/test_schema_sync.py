@@ -191,4 +191,11 @@ def test_generation_emits_no_warnings_or_errors():
     assert collected["warn"] == [], collected["warn"]
 
 
+@pytest.mark.django_db
+def test_schema_excludes_the_schema_endpoint_and_the_api_root(openapi_schema):
+    paths = openapi_schema["paths"]
+    assert not [p for p in paths if p.startswith("/api/schema")]
+    assert "/api" not in paths and "/api/" not in paths
+
+
 # eof

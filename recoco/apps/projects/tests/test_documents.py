@@ -470,3 +470,9 @@ def test_project_unpin_document(request, client, project):
 
     document = models.Document.on_site.get(pk=document.pk)
     assert document.pinned is False
+
+
+def test_document_filename_and_feed_label_use_the_file_name():
+    document = models.Document(the_file="a/b.pdf")
+    assert document.filename == "b.pdf"
+    assert document.feed_label() == "b.pdf"
