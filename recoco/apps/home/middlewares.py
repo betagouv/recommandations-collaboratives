@@ -85,9 +85,7 @@ class EmbedMiddleware:
 class ProConnectSilentLoginMiddleware:
     """
     On the login page, try once per session to log the user in through
-    ProConnect without interaction (prompt=none). Not used when embedded:
-    ProConnect cannot run inside an iframe, supporting it requires a
-    dedicated development.
+    ProConnect without interaction (prompt=none).
     """
 
     # right now only runs on the login page so it could be a custom view instead of a middleware
