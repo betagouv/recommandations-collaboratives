@@ -441,7 +441,7 @@ class Project(models.Model):
     topics = models.ManyToManyField("Topic", related_name="projects", blank=True)
 
     @property
-    def status(self):
+    def status(self) -> str:
         """Shortcut for the current site's status"""
         if hasattr(self, "site_status"):
             return self.site_status
@@ -1063,11 +1063,12 @@ class Document(models.Model):
     )
     the_link = models.URLField(max_length=500, null=True, blank=True)
 
-    def filename(self):
+    @property
+    def filename(self) -> str:
         return os.path.basename(self.the_file.name)
 
     def feed_label(self):
-        return self.filename() if self.the_file else self.the_link
+        return self.filename if self.the_file else self.the_link
 
     deleted = models.DateTimeField(null=True, blank=True)
 

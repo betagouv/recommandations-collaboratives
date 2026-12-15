@@ -22,6 +22,9 @@ from .serializers import (
 # REST API
 ########################################################################
 class DepartmentViewSet(viewsets.ReadOnlyModelViewSet):
+    # the path parameter is the department code, not an id
+    lookup_field = "code"
+
     def get_queryset(self):
         return models.Department.objects.all().select_related("region").order_by("name")
 
@@ -29,6 +32,9 @@ class DepartmentViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class RegionViewSet(viewsets.ReadOnlyModelViewSet):
+    # the path parameter is the region code, not an id
+    lookup_field = "code"
+
     def get_queryset(self):
         return models.Region.objects.prefetch_related("departments").order_by("name")
 

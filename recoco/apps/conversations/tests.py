@@ -818,3 +818,9 @@ def test_activities_plugin_verbs_do_not_leak_to_next_request(
 
     assert response.status_code == 200
     assert plugin_verb not in [a["verb"] for a in response.json()]
+
+
+@pytest.mark.django_db
+def test_document_node_digest_recap_uses_the_file_name():
+    node = baker.make(DocumentNode, document__the_file="a/b.pdf")
+    assert node.get_digest_recap() == {"type": "document", "name": "b.pdf"}
