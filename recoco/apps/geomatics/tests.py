@@ -21,8 +21,11 @@ from recoco.apps.geomatics.management.commands.loadcommunes import (
     get_department,
     get_region,
 )
-from recoco.apps.geomatics.management.commands.mergecommunes import merge_communes
-from recoco.apps.projects import models as project_models
+from recoco.apps.geomatics.management.commands.mergecommunes import (
+    build_successions,
+    merge_communes,
+    resolve,
+)
 
 from . import models
 
@@ -80,19 +83,56 @@ CSV = """,code_insee,nom_standard,code_postal,dep_code,dep_nom,reg_code,reg_nom,
 0,01001,L'Abergement-Clémenciat,01400,01,Ain,84,Auvergne-Rhône-Alpes,46.153,4.926
 """
 
-MERGE_CSV_HEADER = (
-    "Date,Code INSEE Commune Nouvelle,Nom Commune Nouvelle Siège,"
-    "Code INSEE Commune Déléguée (non actif),Nom Commune Déléguée,"
-    "Adresse 2016 - L6 Code Postal\n"
+MVT_CSV_HEADER = (
+    "MOD,DATE_EFF,TYPECOM_AV,COM_AV,TNCC_AV,NCC_AV,NCCENR_AV,LIBELLE_AV,"
+    "TYPECOM_AP,COM_AP,TNCC_AP,NCC_AP,NCCENR_AP,LIBELLE_AP\n"
 )
 
 
-def make_merge_csv(*rows):
-    """Build a merge CSV string from (old_insee, new_insee, new_postal) tuples."""
-    lines = MERGE_CSV_HEADER
-    for old, new, postal in rows:
-        lines += f"AVRIL 2016,{new},Commune Nouvelle,{old},Commune Déléguée,{postal}\n"
-    return lines
+def mvt_row(mod, date, type_before, code_before, type_after, code_after, name):
+    return (
+        f"{mod},{date},{type_before},{code_before},0,,,,"
+        f"{type_after},{code_after},0,,,{name}\n"
+    )
+
+
+def new_commune_rows(
+    old, new, name="Commune Nouvelle", date="2016-01-01", delegated_name="Ancienne"
+):
+    return [
+        mvt_row("32", date, "COM", new, "COM", new, name),
+        mvt_row("32", date, "COM", old, "COM", new, name),
+        mvt_row("32", date, "COM", old, "COMD", old, delegated_name),
+    ]
+
+
+def restoration_rows(parent, restored, name="Restaurée", parent_name="Mère"):
+    date = "2025-01-01"
+    return [
+        *new_commune_rows(restored, parent, parent_name),
+        mvt_row("21", date, "COM", parent, "COM", restored, name),
+        mvt_row("21", date, "COMD", restored, "COM", restored, name),
+        mvt_row("21", date, "COM", parent, "COM", parent, parent_name),
+    ]
+
+
+def delegated_commune_rows():
+    """COG rows for commune 39100 "Ancienne" made delegated commune of 39378,
+    then commune 39023 merged into 39378"""
+    return [
+        *new_commune_rows("39100", "39378", "Nouvelle"),
+        *new_commune_rows("39023", "39378", "Nouvelle", "2017-01-01", "Autre"),
+    ]
+
+
+@pytest.fixture
+def make_mvt_file(tmp_path):
+    def make(*rows):
+        path = tmp_path / "v_mvt_commune.csv"
+        path.write_text(MVT_CSV_HEADER + "".join(rows), encoding="utf-8")
+        return str(path)
+
+    return make
 
 
 @pytest.fixture
@@ -101,23 +141,113 @@ def dept_39(db):
     return baker.make(models.Department, code="39", name="Jura", region=region)
 
 
+# --- Reading COG events ---
+
+
+def test_build_successions_maps_merged_commune_to_new_commune(make_mvt_file):
+    state = build_successions(make_mvt_file(*new_commune_rows("39023", "39378")))
+    assert state.successors == {"39023": "39378"}
+    assert state.dead == set()
+    assert state.names["39378"] == "Commune Nouvelle"
+
+
+def test_build_successions_follows_later_code_change(make_mvt_file):
+    filename = make_mvt_file(
+        *new_commune_rows("39023", "39378"),
+        mvt_row("50", "2024-01-01", "COM", "39378", "COM", "39023", "Nouveau Siège"),
+    )
+    state = build_successions(filename)
+    assert resolve("39378", state.successors) == "39023"
+    assert resolve("39023", state.successors) == "39023"
+    assert state.names["39023"] == "Nouveau Siège"
+
+
+def test_build_successions_follows_department_change_and_merge_on_same_date(
+    make_mvt_file,
+):
+    filename = make_mvt_file(
+        mvt_row("41", "2018-01-01", "COM", "14513", "COM", "50649", "Pont-Farcy"),
+        *new_commune_rows("50649", "50592", "Tessy-Bocage", "2018-01-01"),
+    )
+    state = build_successions(filename)
+    assert resolve("14513", state.successors) == "50592"
+
+
+def test_build_successions_keeps_commune_only_listed_before_an_event(make_mvt_file):
+    filename = make_mvt_file(
+        mvt_row("20", "1946-10-18", "COM", "13055", "ARM", "13201", "Marseille 1er"),
+    )
+    state = build_successions(filename)
+    assert state.successors == {}
+    assert state.dead == set()
+
+
+def test_build_successions_marks_suppressed_commune_dead(make_mvt_file):
+    filename = make_mvt_file(mvt_row("30", "2007-02-23", "COM", "97123", "", "", ""))
+    state = build_successions(filename)
+    assert state.successors == {}
+    assert state.dead == {"97123"}
+
+
+def test_build_successions_tracks_delegated_communes(make_mvt_file):
+    filename = make_mvt_file(
+        *new_commune_rows("39023", "39378"),
+        *new_commune_rows("39100", "39378", date="2017-01-01", delegated_name="Autre"),
+        mvt_row("35", "2019-01-01", "COMD", "39100", "COM", "39378", "Nouvelle"),
+    )
+    state = build_successions(filename)
+    assert state.delegated == {"39023": ("39378", "Ancienne")}
+
+
+def test_build_successions_forgets_delegated_commune_suppressed_on_creation(
+    make_mvt_file,
+):
+    filename = make_mvt_file(
+        *new_commune_rows("39023", "39378"),
+        mvt_row("35", "2016-01-01", "COMD", "39023", "COM", "39378", "Nouvelle"),
+    )
+    state = build_successions(filename)
+    assert state.delegated == {}
+
+
+def test_build_successions_tracks_delegated_commune_of_associated_commune(
+    make_mvt_file,
+):
+    filename = make_mvt_file(
+        mvt_row("33", "1973-01-01", "COM", "39023", "COM", "39378", "Mère"),
+        mvt_row("33", "1973-01-01", "COM", "39023", "COMA", "39023", "Associée"),
+        mvt_row("70", "2020-01-01", "COMA", "39023", "COMD", "39023", "Déléguée"),
+    )
+    state = build_successions(filename)
+    assert state.delegated == {"39023": ("39378", "Déléguée")}
+
+
+def test_build_successions_records_restored_commune(make_mvt_file):
+    state = build_successions(make_mvt_file(*restoration_rows("39378", "39023")))
+    assert state.restorations == {"39023": {"39378"}}
+    assert state.successors == {}
+    assert state.dead == set()
+    assert state.names["39023"] == "Restaurée"
+
+
 # --- Pass 1: create / rename new communes ---
 
 
 @pytest.mark.django_db
-def test_merge_pass1_creates_new_commune(dept_39):
+def test_merge_creates_new_commune_with_old_commune_postal(dept_39, make_mvt_file):
     baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
-    csv_data = make_merge_csv(("39023", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", False, io.StringIO()
-        )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*new_commune_rows("39023", "39378")), False, io.StringIO()
+    )
     assert created == 1
-    assert models.Commune.objects.filter(insee="39378", postal="39320").exists()
+    assert models.Commune.objects.get(insee="39378", postal="39190").name == (
+        "Commune Nouvelle"
+    )
 
 
 @pytest.mark.django_db
-def test_merge_pass1_renames_existing_commune_when_name_differs(dept_39):
+def test_merge_renames_existing_commune_when_name_differs(dept_39, make_mvt_file):
+    baker.make(models.Commune, insee="39023", postal="39320", department=dept_39)
     baker.make(
         models.Commune,
         insee="39378",
@@ -125,62 +255,157 @@ def test_merge_pass1_renames_existing_commune_when_name_differs(dept_39):
         name="Ancien Nom",
         department=dept_39,
     )
-    csv_data = make_merge_csv(("39023", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", False, io.StringIO()
-        )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*new_commune_rows("39023", "39378")), False, io.StringIO()
+    )
+    assert created == 0
     assert renamed == 1
-    assert (
-        models.Commune.objects.get(insee="39378", postal="39320").name
-        == "Commune Nouvelle"
+    assert models.Commune.objects.get(insee="39378", postal="39320").name == (
+        "Commune Nouvelle"
     )
 
 
 @pytest.mark.django_db
-def test_merge_pass1_falls_back_to_old_commune_postal(dept_39):
+def test_merge_keeps_name_of_row_standing_for_delegated_commune(dept_39, make_mvt_file):
     baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
-    csv_data = make_merge_csv(("39023", "39378", ""))  # no postal in CSV
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", False, io.StringIO()
-        )
-    assert created == 1
-    assert models.Commune.objects.filter(insee="39378", postal="39190").exists()
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39300",
+        name="Ancien Nom",
+        department=dept_39,
+    )
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="ANCIENNE",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*delegated_commune_rows()), False, io.StringIO()
+    )
+    assert renamed == 1
+    assert models.Commune.objects.get(insee="39378", postal="39300").name == (
+        "Nouvelle"
+    )
+    assert models.Commune.objects.get(insee="39378", postal="39320").name == (
+        "ANCIENNE"
+    )
 
 
 @pytest.mark.django_db
-def test_merge_pass1_warns_when_no_postal_and_no_old_commune():
+def test_merge_renames_row_of_delegated_commune_when_no_row_bears_commune_name(
+    dept_39, make_mvt_file
+):
+    baker.make(models.Commune, insee="39023", postal="39320", department=dept_39)
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="ANCIENNE",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*delegated_commune_rows()), False, io.StringIO()
+    )
+    assert renamed == 1
+    assert models.Commune.objects.get(insee="39378", postal="39320").name == (
+        "Nouvelle"
+    )
+
+
+@pytest.mark.django_db
+def test_merge_keeps_name_of_only_row_when_creating_one_with_commune_name(
+    dept_39, make_mvt_file
+):
+    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="ANCIENNE",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*delegated_commune_rows()), False, io.StringIO()
+    )
+    assert created == 1
+    assert renamed == 0
+    assert models.Commune.objects.get(insee="39378", postal="39190").name == (
+        "Nouvelle"
+    )
+
+
+@pytest.mark.django_db
+def test_merge_adds_postal_of_absorbed_commune_to_existing_commune(
+    dept_39, make_mvt_file
+):
+    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
+    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*new_commune_rows("39023", "39378")), False, io.StringIO()
+    )
+    assert created == 1
+    assert set(
+        models.Commune.objects.filter(insee="39378").values_list("postal", flat=True)
+    ) == {"39190", "39320"}
+
+
+@pytest.mark.django_db
+def test_merge_warns_when_department_is_missing(dept_39, make_mvt_file):
+    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
     stdout = io.StringIO()
-    # No old commune in DB and no postal in CSV
-    csv_data = make_merge_csv(("39023", "39378", ""))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", False, stdout
-        )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*new_commune_rows("39023", "01378")), False, stdout
+    )
     assert created == 0
+    assert deleted == 0
     assert warned == 1
-    assert "WARNING" in stdout.getvalue()
+    assert "WARNING: department 01 not found" in stdout.getvalue()
+
+
+@pytest.mark.django_db
+def test_merge_warns_and_keeps_commune_without_successor(
+    dept_39, make_mvt_file, make_project
+):
+    commune = baker.make(
+        models.Commune, insee="39023", postal="39190", department=dept_39
+    )
+    project = make_project(commune=commune)
+    stdout = io.StringIO()
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(mvt_row("30", "2007-02-23", "COM", "39023", "", "", "")),
+        False,
+        stdout,
+    )
+    assert updated == 0
+    assert deleted == 0
+    assert warned == 1
+    project.refresh_from_db()
+    assert project.commune == commune
+    assert "has no successor" in stdout.getvalue()
 
 
 # --- Pass 2: update project references ---
 
 
 @pytest.mark.django_db
-def test_merge_pass2_updates_project_commune(dept_39):
+def test_merge_moves_project_to_new_commune_with_same_postal(
+    dept_39, make_mvt_file, make_project
+):
     old_commune = baker.make(
         models.Commune, insee="39023", postal="39190", department=dept_39
     )
+    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
     new_commune = baker.make(
-        models.Commune, insee="39378", postal="39320", department=dept_39
+        models.Commune, insee="39378", postal="39190", department=dept_39
     )
-    project = baker.make(project_models.Project, commune=old_commune)
+    project = make_project(commune=old_commune)
 
-    csv_data = make_merge_csv(("39023", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", False, io.StringIO()
-        )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*new_commune_rows("39023", "39378")), False, io.StringIO()
+    )
 
     project.refresh_from_db()
     assert project.commune == new_commune
@@ -189,53 +414,43 @@ def test_merge_pass2_updates_project_commune(dept_39):
 
 
 @pytest.mark.django_db
-def test_merge_pass2_skips_when_no_projects(dept_39):
-    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
-    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
+def test_merge_follows_code_change_up_to_current_commune(
+    dept_39, make_mvt_file, make_project
+):
+    old_commune = baker.make(
+        models.Commune, insee="39023", postal="39190", department=dept_39
+    )
+    project = make_project(commune=old_commune)
 
-    csv_data = make_merge_csv(("39023", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", False, io.StringIO()
-        )
-    assert updated == 0
+    merge_communes(
+        make_mvt_file(
+            *new_commune_rows("39023", "39378"),
+            mvt_row("50", "2024-01-01", "COM", "39378", "COM", "39400", "Siège"),
+        ),
+        False,
+        io.StringIO(),
+    )
+
+    project.refresh_from_db()
+    assert project.commune.insee == "39400"
+    assert project.commune.name == "Siège"
 
 
-# --- Pass 3: delete orphan old communes ---
+# --- Pass 3: delete old communes ---
 
 
 @pytest.mark.django_db
-def test_merge_pass3_deletes_orphan_old_commune(dept_39):
+def test_merge_deletes_old_commune(dept_39, make_mvt_file):
     baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
-    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
-
-    csv_data = make_merge_csv(("39023", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", False, io.StringIO()
-        )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*new_commune_rows("39023", "39378")), False, io.StringIO()
+    )
     assert deleted == 1
     assert not models.Commune.objects.filter(insee="39023").exists()
 
 
 @pytest.mark.django_db
-def test_merge_pass3_keeps_commune_still_used_by_project(dept_39):
-    old_commune = baker.make(
-        models.Commune, insee="39023", postal="39190", department=dept_39
-    )
-    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
-    baker.make(project_models.Project, commune=old_commune)
-
-    csv_data = make_merge_csv(("39023", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        merge_communes("merge.csv", False, io.StringIO())
-
-    # After pass 2 the project points to new commune; old commune is now orphan and deleted
-    assert not models.Commune.objects.filter(insee="39023").exists()
-
-
-@pytest.mark.django_db
-def test_merge_pass3_does_not_delete_self_merging_commune(dept_39):
+def test_merge_keeps_commune_that_absorbed_others(dept_39, make_mvt_file):
     baker.make(
         models.Commune,
         insee="39378",
@@ -243,60 +458,210 @@ def test_merge_pass3_does_not_delete_self_merging_commune(dept_39):
         name="Commune Nouvelle",
         department=dept_39,
     )
-    csv_data = make_merge_csv(("39378", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", False, io.StringIO()
-        )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*new_commune_rows("39023", "39378")), False, io.StringIO()
+    )
+    assert created == 0
+    assert renamed == 0
     assert deleted == 0
     assert models.Commune.objects.filter(insee="39378").exists()
+
+
+# --- Restored communes ---
+
+
+@pytest.mark.django_db
+def test_merge_restores_row_of_former_commune_bearing_restored_commune_name(
+    dept_39, make_mvt_file, make_project
+):
+    baker.make(
+        models.Commune, insee="39378", postal="39320", name="Mère", department=dept_39
+    )
+    delegated = baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39190",
+        name="RESTAUREE",
+        department=dept_39,
+    )
+    project = make_project(commune=delegated)
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*restoration_rows("39378", "39023")), False, io.StringIO()
+    )
+    assert created == 1
+    assert renamed == 0
+    assert warned == 0
+    project.refresh_from_db()
+    assert project.commune.insee == "39023"
+    assert project.commune.postal == "39190"
+    assert project.commune.name == "Restaurée"
+    assert list(
+        models.Commune.objects.filter(insee="39378").values_list("postal", flat=True)
+    ) == ["39320"]
+
+
+@pytest.mark.django_db
+def test_merge_creates_restored_commune_with_postal_of_former_commune(
+    dept_39, make_mvt_file
+):
+    baker.make(
+        models.Commune, insee="39378", postal="39320", name="Mère", department=dept_39
+    )
+    stdout = io.StringIO()
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*restoration_rows("39378", "39023")), False, stdout
+    )
+    assert created == 1
+    assert warned == 1
+    assert models.Commune.objects.get(insee="39023").postal == "39320"
+    assert "postal code of restored commune 39023" in stdout.getvalue()
+
+
+@pytest.mark.django_db
+def test_merge_renames_former_commune_of_restored_commune(dept_39, make_mvt_file):
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="Ancien Nom",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*restoration_rows("39378", "39023", parent_name="Nouveau Nom")),
+        False,
+        io.StringIO(),
+    )
+    assert renamed == 1
+    assert models.Commune.objects.get(insee="39378").name == "Nouveau Nom"
+
+
+@pytest.mark.django_db
+def test_merge_does_not_rename_former_commune_for_case_only(dept_39, make_mvt_file):
+    baker.make(
+        models.Commune, insee="39378", postal="39320", name="MERE", department=dept_39
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*restoration_rows("39378", "39023")), False, io.StringIO()
+    )
+    assert renamed == 0
+    assert models.Commune.objects.get(insee="39378").name == "MERE"
+
+
+@pytest.mark.django_db
+def test_merge_reports_projects_of_former_commune_of_restored_commune(
+    dept_39, make_mvt_file, make_project
+):
+    parent = baker.make(
+        models.Commune, insee="39378", postal="39320", name="Mère", department=dept_39
+    )
+    project = make_project(commune=parent)
+    stdout = io.StringIO()
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*restoration_rows("39378", "39023")), False, stdout
+    )
+    project.refresh_from_db()
+    assert project.commune == parent
+    assert updated == 0
+    assert warned == 2
+    assert "1 project(s) on 39378 may be about restored commune 39023" in (
+        stdout.getvalue()
+    )
+
+
+@pytest.mark.django_db
+def test_merge_skips_restored_commune_already_present(dept_39, make_mvt_file):
+    baker.make(
+        models.Commune, insee="39378", postal="39320", name="Mère", department=dept_39
+    )
+    baker.make(
+        models.Commune,
+        insee="39023",
+        postal="39190",
+        name="Restaurée",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*restoration_rows("39378", "39023")), False, io.StringIO()
+    )
+    assert created == 0
+    assert renamed == 0
+    assert deleted == 0
+    assert warned == 0
+
+
+@pytest.mark.django_db
+def test_merge_warns_when_former_commune_of_restored_commune_is_missing(
+    dept_39, make_mvt_file
+):
+    stdout = io.StringIO()
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*restoration_rows("39378", "39023")), False, stdout
+    )
+    assert created == 0
+    assert warned == 1
+    assert "former commune of restored commune 39023" in stdout.getvalue()
+
+
+@pytest.mark.django_db
+def test_merge_dry_run_does_not_create_restored_commune(dept_39, make_mvt_file):
+    baker.make(
+        models.Commune,
+        insee="39378",
+        postal="39320",
+        name="Ancien Nom",
+        department=dept_39,
+    )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*restoration_rows("39378", "39023")), True, io.StringIO()
+    )
+    assert created == 1
+    assert renamed == 1
+    assert not models.Commune.objects.filter(insee="39023").exists()
+    assert models.Commune.objects.get(insee="39378").name == "Ancien Nom"
 
 
 # --- Dry run ---
 
 
 @pytest.mark.django_db
-def test_merge_dry_run_does_not_write(dept_39):
+def test_merge_dry_run_does_not_write(dept_39, make_mvt_file, make_project):
     old_commune = baker.make(
         models.Commune, insee="39023", postal="39190", department=dept_39
     )
-    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
-    project = baker.make(project_models.Project, commune=old_commune)
+    project = make_project(commune=old_commune)
 
-    csv_data = make_merge_csv(("39023", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        created, renamed, updated, deleted, warned = merge_communes(
-            "merge.csv", True, io.StringIO()
-        )
+    created, renamed, updated, deleted, warned = merge_communes(
+        make_mvt_file(*new_commune_rows("39023", "39378")), True, io.StringIO()
+    )
 
     project.refresh_from_db()
     assert project.commune == old_commune
+    assert created == 1
     assert updated == 1
-    assert deleted == 0
-    assert models.Commune.objects.filter(insee="39023").exists()  # not deleted
+    assert deleted == 1
+    assert warned == 0
+    assert not models.Commune.objects.filter(insee="39378").exists()
 
 
 # --- Management command ---
 
 
 @pytest.mark.django_db
-def test_mergecommunes_command_updates_project_and_prints_summary(capsys, dept_39):
+def test_mergecommunes_command_updates_project_and_prints_summary(
+    capsys, dept_39, make_mvt_file, make_project
+):
     old_commune = baker.make(
         models.Commune, insee="39023", postal="39190", department=dept_39
     )
-    new_commune = baker.make(
-        models.Commune, insee="39378", postal="39320", department=dept_39
-    )
-    project = baker.make(project_models.Project, commune=old_commune)
+    project = make_project(commune=old_commune)
 
-    csv_data = make_merge_csv(("39023", "39378", "39320"))
-    with patch("builtins.open", mock_open(read_data=csv_data)):
-        call_command("mergecommunes", "merge.csv")
+    call_command("mergecommunes", make_mvt_file(*new_commune_rows("39023", "39378")))
 
     project.refresh_from_db()
-    assert project.commune == new_commune
+    assert project.commune.insee == "39378"
 
     captured = capsys.readouterr()
+    assert "Communes created:  1" in captured.out
     assert "Projects updated:  1" in captured.out
     assert "Communes deleted:  1" in captured.out
     assert "Warnings:          0" in captured.out
