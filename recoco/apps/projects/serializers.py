@@ -137,11 +137,11 @@ class ProjectSerializer(
     def get_private_message_count(self, obj):
         return Note.on_site.private().filter(project=obj).count()
 
-    @extend_schema_field(serializers.FloatField)
+    @extend_schema_field(serializers.FloatField(allow_null=True))
     def get_latitude(self, obj):
         return obj.location_y
 
-    @extend_schema_field(serializers.FloatField)
+    @extend_schema_field(serializers.FloatField(allow_null=True))
     def get_longitude(self, obj):
         return obj.location_x
 
@@ -399,14 +399,10 @@ class NewProjectInputSerializer(BaseSerializerMixin, serializers.Serializer):
     insee = serializers.CharField(max_length=5)
     postcode = serializers.CharField(max_length=5)
     owner_email = serializers.EmailField(max_length=150)
-    org_name = serializers.CharField(max_length=256, required=False)
+    org_name = serializers.CharField(max_length=256, required=False, allow_blank=True)
     location = serializers.CharField(max_length=256, required=False, allow_null=True)
-    latitude = serializers.FloatField(
-        required=False, min_value=-90, max_value=90, allow_null=True
-    )
-    longitude = serializers.FloatField(
-        required=False, min_value=-180, max_value=180, allow_null=True
-    )
+    latitude = serializers.FloatField(required=False, min_value=-90, max_value=90)
+    longitude = serializers.FloatField(required=False, min_value=-180, max_value=180)
     tags = TagListSerializerField(required=False)
     status = serializers.ChoiceField(
         choices=API_PROJECT_STATES, required=False, default="TO_PROCESS"

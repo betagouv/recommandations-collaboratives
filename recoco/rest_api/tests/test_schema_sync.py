@@ -7,7 +7,6 @@ endpoint that stops being described by the schema breaks them.
 """
 
 import re
-from importlib import import_module
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -145,7 +144,11 @@ def test_userprojectstatus_operations_are_distinct(openapi_schema):
         if method not in ("parameters", "servers")
         and "userprojectstatus" in details.get("operationId", "")
     }
-    assert len(operations) >= 3  # list + retrieve + partial update, no collision
+    assert operations == {
+        "api_userprojectstatus_list",
+        "api_userprojectstatus_retrieve",
+        "api_userprojectstatus_partial_update",
+    }  # list + retrieve + partial update, no collision
 
 
 @pytest.mark.django_db
@@ -153,42 +156,17 @@ def test_generation_emits_no_warnings_or_errors():
     """drf-spectacular's warnings are silently swallowed by the schema endpoint
     and encode real drift (mistyped parameters, undocumentable views). A warning
     is a regression: fix the view, or the schema objectifies the lie."""
-    import drf_spectacular.drainage as drainage
+    from drf_spectacular.drainage import GENERATOR_STATS
     from drf_spectacular.generators import SchemaGenerator
 
-    collected = {"warn": [], "error": []}
-    reroute = {
-        "warn": lambda msg, delayed=None: collected["warn"].append(msg),
-        "error": lambda msg, delayed=None: collected["error"].append(msg),
-    }
-    # warn/error are bound at import time into each consumer module
-    polluted = [
-        drainage,
-        import_module("drf_spectacular.openapi"),
-        import_module("drf_spectacular.generators"),
-    ]
-    original = {
-        (module, name): getattr(module, name)
-        for module in polluted
-        for name in reroute
-        if hasattr(module, name)
-    }
-    for module in polluted:
-        for name, patch in reroute.items():
-            if hasattr(module, name):
-                setattr(module, name, patch)
-    try:
-        # public=True is what `manage.py spectacular` uses: it skips permission
-        # checks (they need a real site/project context) while warnings still
-        # cover schema introspection.
-        schema = SchemaGenerator().get_schema(request=None, public=True)
-    finally:
-        for (module, name), orig in original.items():
-            setattr(module, name, orig)
+    # public=True is what `manage.py spectacular` uses: it skips permission
+    # checks (they need a real site/project context) while warnings still
+    # cover schema introspection. get_schema() resets the stats itself.
+    schema = SchemaGenerator().get_schema(request=None, public=True)
 
     assert schema is not None
-    assert collected["error"] == [], collected["error"]
-    assert collected["warn"] == [], collected["warn"]
+    assert not GENERATOR_STATS._error_cache, dict(GENERATOR_STATS._error_cache)
+    assert not GENERATOR_STATS._warn_cache, dict(GENERATOR_STATS._warn_cache)
 
 
 @pytest.mark.django_db

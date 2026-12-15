@@ -218,6 +218,7 @@ class GenericRelatedField(serializers.Field):
     """Serializer field mapping generic relations of various models (users,
     projects, tasks, plugin models) to their respective serializer payload"""
 
+    # Plugins register their own models here (see plugin AppConfig.ready())
     model_serializer_mapping = {
         User: ActivityUserSerializer,
         Project: ActivityProjectSerializer,

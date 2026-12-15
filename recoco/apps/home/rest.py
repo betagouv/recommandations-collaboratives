@@ -80,8 +80,7 @@ class UserNotificationsUnreadList(APIView):
         description=(
             "Payload in django-notifications' live list format: "
             "a JSON object with `unread_list` (list of serializer "
-            "notifications), `unread_count`, `mark_all_read_url` and "
-            "`mark_all_unread_url`. Intended for the frontend's live "
+            "notifications) and `unread_count`. Intended for the frontend's live "
             "unread notifications list."
         ),
         request=None,
