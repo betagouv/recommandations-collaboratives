@@ -19,3 +19,8 @@ def sentry_frontend(request: HttpRequest) -> dict:
     if request.user.is_authenticated:
         config["userId"] = request.user.id
     return {"sentry_frontend_config": config}
+
+
+# TODO remove this when back architecture is ready
+def mock_country_config(request: HttpRequest) -> dict:
+    return {"country_config": settings.SELECTED_COUNTRY_CONFIG}
