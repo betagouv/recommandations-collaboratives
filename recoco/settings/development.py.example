@@ -157,4 +157,83 @@ CONTENT_SECURITY_POLICY = {
 # Sentry (frontend) - public DSN of the "recoco front" project
 SENTRY_FRONTEND_DSN = "https://some-token@sentry.incubateur.net/261"
 
+# TODO remove this when back architecture is ready
+MOCK_COUNTRY_CONFIG_FR = {
+    "code": "FR",
+    "name": "France",
+    "admin_unit_0" : {
+      "label": "Région",
+    },
+    "admin_unit_1": {
+      "label": "Département",
+      "all_label": "Toutes les départements",
+      "mine_label": "Mes départements",
+      "none_label": "Aucun département",
+    },
+    "commune": {
+      "label": "Commune",
+      "code_label": "Code INSEE",
+    },
+    "postcode": {
+      "label": "Code postal",
+      "length": 5,
+    },
+    "map": {
+      "geocoding_url": "https://api-adresse.data.gouv.fr/search/",
+      "service_url": "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
+      "center" : {
+        "lat": 46.5,
+        "long": 1.2
+      }
+    }
+}
+
+# Géocodage (BAN) https://api-adresse.data.gouv.fr/search
+# Contour de commune https://geo.api.gouv.fr/communes/{insee}?format=geojson&geometry=contour
+# Plan et photos aériennes IGN https://data.geopf.fr/wmts
+# Fond OSM France https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png
+
+MOCK_COUNTRY_CONFIG_WA = {
+    "code": "WA",
+    "name": "Wallonie",
+    "admin_unit_0": {
+      "label": "Région",
+    },
+    "admin_unit_1": {
+      "label": "Province",
+      "all_label": "Toutes les provinces",
+      "mine_label": "Mes provinces",
+      "none_label": "Aucune province",
+    },
+    "commune": {
+      "label": "Commune",
+      "code_label": "Code INS",
+    },
+    "postcode": {
+      "label": "Code postal",
+      "length": 4,
+    },
+    "map": {
+      "geocoding_url": "https://geoservices.wallonie.be/geocodeWS/geocode",
+      "service_url": "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
+      "center": {
+        "lat": 50.3149,
+        "long": 5.0085,
+      },
+    },
+}
+
+# Géocodage (ICAR) https://geoservices.wallonie.be/geocodeWS/geocode?address=
+# Contour de commune
+# Plan et photos aériennes IGN https://cartoweb.wmts.ngi.be/1.0.0/topo/default/3857/{z}/{y}/{x}.png
+# Fond OSM valable pour la Wallonie également https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png
+
+SELECTED_COUNTRY_CONFIG = MOCK_COUNTRY_CONFIG_WA
+
+TEMPLATES[0]["OPTIONS"]["context_processors"] += [
+  "recoco.apps.home.context_processors.mock_country_config"
+]
+
+# TODO remove this when back architecture is ready
+
 # eof
