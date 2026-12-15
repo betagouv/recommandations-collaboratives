@@ -386,27 +386,27 @@ class NewProjectSerializer(ProjectSerializer):
         return project
 
 
-class NewProjectInputSerializer(BaseSerializerMixin, serializers.Serializer):
-    """OpenAPI request schema for POST /api/projects/, mirroring what
-    NewProjectSerializer actually accepts (its full field set also carries
-    the read-only response representation, unusable as a request schema).
+class NewProjectInputSerializer(NewProjectSerializer):
+    """OpenAPI request schema for POST /api/projects/: NewProjectSerializer
+    restricted to its writable fields, since its full field set also carries
+    the read-only response representation, unusable as a request schema.
+    Schema-only, never used to deserialize."""
 
-    Keep in sync with NewProjectSerializer's writable fields.
-    """
-
-    name = serializers.CharField(max_length=128)
-    description = serializers.CharField()
-    insee = serializers.CharField(max_length=5)
-    postcode = serializers.CharField(max_length=5)
-    owner_email = serializers.EmailField(max_length=150)
-    org_name = serializers.CharField(max_length=256, required=False, allow_blank=True)
-    location = serializers.CharField(max_length=256, required=False, allow_null=True)
-    latitude = serializers.FloatField(required=False, min_value=-90, max_value=90)
-    longitude = serializers.FloatField(required=False, min_value=-180, max_value=180)
-    tags = TagListSerializerField(required=False)
-    status = serializers.ChoiceField(
-        choices=API_PROJECT_STATES, required=False, default="TO_PROCESS"
-    )
+    class Meta(NewProjectSerializer.Meta):
+        fields = [
+            "name",
+            "description",
+            "insee",
+            "postcode",
+            "owner_email",
+            "org_name",
+            "location",
+            "latitude",
+            "longitude",
+            "tags",
+            "status",
+        ]
+        read_only_fields = []
 
 
 class ProjectParticipantSerializer(BaseSerializerMixin):
