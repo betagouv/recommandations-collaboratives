@@ -11,7 +11,7 @@
                        @change.debounce="fetchCities()"
                        x-model="postal"
                        type="text"
-                       class="fr-py-3w placeholder-grey form-control {% if form.postcode.errors %}is-invalid{% endif %}"
+                       class="fr-py-2w placeholder-grey form-control {% if form.postcode.errors %}is-invalid{% endif %}"
                        id="input-project-address"
                        name="{{ form.postcode.name }}"
                        placeholder="Code Postal"
@@ -21,12 +21,12 @@
             </div>
         </div>
         <div class="fr-mb-2w col-auto">
-            <label class="text-info-custom text-grey-dark" for="input-project-address">Commune</label>
+            <label class="text-info-custom text-grey-dark" for="input-project-address">{{ form.insee.label }}</label>
             <select required
                     :style="cities && cities.length == 0 && postal ? 'background-color:#e9ecef;pointer-events:none;padding: 12px 10px; border-radius: 0.25rem;min-width: 170px;padding-right: 30px;' : 'padding: 12px 10px; border-radius: 0.25rem;min-width: 170px;padding-right: 30px;' "
                     x-ref="insee"
                     name="insee"
-                    class="form-select tmp-usevar">
+                    class="form-select fr-py-2w">
                 <template x-if="cities && cities.length > 0">
                     <template x-for="city in cities" :key="city.insee">
                         <option :value="city.insee" x-text="city.name"></option>

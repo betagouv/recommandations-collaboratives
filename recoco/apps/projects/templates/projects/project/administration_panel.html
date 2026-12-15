@@ -19,8 +19,6 @@
     {% is_staff_for_current_site request.user as is_staff %}
     {% include "projects/project/navigation.html" with administration_panel=True %}
     {% include "projects/project/fragments/project_banner/banner_wrapper.html" with part="open" %}
-    {{ project_form.postcode.value|json_script:"projectPostcode" }}
-    {{ project_form.insee.value|json_script:"projectInsee" }}
     <div class="container-fluid">
         <div class="row fr-p-2w">
             {% if "change_project" in user_project_perms %}
@@ -71,42 +69,9 @@
                                 {% for error in project_form.description.errors %}<div class="text-danger text-end">{{ error }}</div>{% endfor %}
                             </div>
                         </div>
-                        <div class="row fr-mb-2w"
-                             x-data="CitySelect()"
-                             x-init="getPostcode(projectPostcode,projectInsee)">
-                            <div class="col-auto">
-                                <div class="fr-mb-2w">
-                                    <label class="text-info-custom text-grey-dark" for="input-project-address">{{ project_form.postcode.label }}</label>
-                                    <input :disabled="isLoading"
-                                           @change.debounce="fetchCities()"
-                                           x-model="postal"
-                                           type="text"
-                                           class="fr-py-3w placeholder-grey form-control {% if project_form.postcode.errors %}is-invalid{% endif %}"
-                                           id="input-project-address"
-                                           name="{{ project_form.postcode.name }}"
-                                           placeholder="Code Postal"
-                                           required />
-                                    {% for error in project_form.postcode.errors %}<div class="text-danger text-end">{{ error }}</div>{% endfor %}
-                                </div>
-                            </div>
-                            <div class="fr-mb-2w col-auto">
-                                <label class="text-info-custom text-grey-dark" for="input-project-address">{{ project_form.insee.label }}</label>
-                                <select required
-                                        :style="cities && cities.length == 0 && postal ? 'background-color:#e9ecef;pointer-events:none;padding: 12px 10px; border-radius: 0.25rem;min-width: 170px;padding-right: 30px;' : 'padding: 12px 10px; border-radius: 0.25rem;min-width: 170px;padding-right: 30px;' "
-                                        x-ref="insee"
-                                        name="insee"
-                                        class="form-select tmp-usevar">
-                                    <template x-if="cities && cities.length > 0">
-                                        <template x-for="city in cities" :key="city.insee">
-                                            <option :value="city.insee" x-text="city.name"></option>
-                                        </template>
-                                    </template>
-                                </select>
-                                <template x-if="cities && cities.length == 0 && postal">
-                                    <span class="text-danger text-end">Aucune commune trouvée, vérifiez le code postal ?</span>
-                                </template>
-                            </div>
-                        </div>
+
+                        {% include "projects/project/fragments/city_select.html" with form=project_form %}
+
                         <button id="bouton-modifier-les-info" type="submit" class="button filled">Modifier les informations du dossier</button>
                     </form>
                 </div>
