@@ -6,9 +6,9 @@ import {
 } from '../utils/cssUtils';
 import { communesUrl } from '../utils/api';
 
-Alpine.data('CitySearch', CitySearch);
+Alpine.data('CitySelect', CitySelect);
 
-function CitySearch(required = false, requestMethod = 'GET', dsfr = false) {
+function CitySelect(required = false, requestMethod = 'GET', dsfr = false) {
   return {
     // other default properties
     isLoading: false,

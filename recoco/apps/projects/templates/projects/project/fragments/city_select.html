@@ -1,7 +1,7 @@
 {{ form.postcode.value|json_script:"projectPostcode" }}
 {{ form.insee.value|json_script:"projectInsee" }}
 <div class="col-12"
-     x-data="CitySearch()"
+     x-data="CitySelect()"
      x-init="getPostcode(projectPostcode,projectInsee)">
     <div class="row g-3">
         <div class="col-auto">
