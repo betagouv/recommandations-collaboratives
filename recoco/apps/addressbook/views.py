@@ -5,7 +5,7 @@ from django.urls import reverse
 
 from recoco.apps.geomatics.forms import (
     AdministrativeUnit1CodesField,
-    keep_other_countries,
+    AdministrativeUnits1ModelFormMixin,
 )
 from recoco.utils import has_perm_or_403
 
@@ -16,7 +16,7 @@ from . import models
 ########################################################################################
 
 
-class OrganizationForm(forms.ModelForm):
+class OrganizationForm(AdministrativeUnits1ModelFormMixin, forms.ModelForm):
     """Form for creating an Organization"""
 
     admin_units_1 = AdministrativeUnit1CodesField(
@@ -26,9 +26,6 @@ class OrganizationForm(forms.ModelForm):
     class Meta:
         model = models.Organization
         fields = ["name", "admin_units_1"]
-
-    def clean_admin_units_1(self):
-        return keep_other_countries(self.cleaned_data["admin_units_1"], self.instance)
 
 
 @login_required

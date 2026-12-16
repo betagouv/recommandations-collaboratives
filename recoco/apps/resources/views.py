@@ -41,8 +41,8 @@ from recoco.apps.demarches_simplifiees.models import DSMapping, DSResource
 from recoco.apps.geomatics import models as geomatics_models
 from recoco.apps.geomatics.forms import (
     AdministrativeUnit1CodesField,
+    AdministrativeUnits1ModelFormMixin,
     in_site_country,
-    keep_other_countries,
 )
 from recoco.apps.hitcount.models import HitCount
 from recoco.apps.plugins.manager import get_site_plugin_manager
@@ -540,7 +540,7 @@ def resource_create(request):
     )
 
 
-class EditResourceForm(forms.ModelForm):
+class EditResourceForm(AdministrativeUnits1ModelFormMixin, forms.ModelForm):
     """Create and update form for resources"""
 
     def __init__(self, *args, **kwargs):
@@ -604,9 +604,6 @@ class EditResourceForm(forms.ModelForm):
             "contacts",
             "expires_on",
         ]
-
-    def clean_admin_units_1(self):
-        return keep_other_countries(self.cleaned_data["admin_units_1"], self.instance)
 
 
 # History/Reversion

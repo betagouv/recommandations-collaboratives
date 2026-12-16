@@ -44,6 +44,18 @@ def test_crm_project_list_available_for_staff(client):
 
 
 @pytest.mark.django_db
+def test_crm_project_list_regions_only_list_current_site_country(client, units_01):
+    url = reverse("crm-project-list")
+    with login(client, groups=["example_com_staff"]) as user:
+        user.profile.admin_units_1.set(units_01)
+        response = client.get(url)
+
+    assert [region["name"] for region in response.context["regions"]] == [
+        "Auvergne-Rhône-Alpes"
+    ]
+
+
+@pytest.mark.django_db
 def test_crm_project_details_available_for_staff(request, client, project):
     site = get_current_site(request)
     onboarding = onboarding_models.Onboarding.objects.first()

@@ -11,12 +11,6 @@ class AdministrativeUnit1CodesField(forms.ModelMultipleChoiceField):
             queryset=AdministrativeUnit1.objects.none(), to_field_name="code", **kwargs
         )
 
-    def __deepcopy__(self, memo):
-        # forms copy their fields on instantiation: the site is known by then
-        result = super().__deepcopy__(memo)
-        result.queryset = AdministrativeUnit1.on_site.all()
-        return result
-
     def prepare_value(self, value):
         # another country's unit would show up as the local one with the same code
         if isinstance(value, list):
@@ -27,6 +21,12 @@ class AdministrativeUnit1CodesField(forms.ModelMultipleChoiceField):
                 if not isinstance(unit, AdministrativeUnit1) or unit in site_units
             ]
         return super().prepare_value(value)
+
+
+class AdministrativeUnits1FormMixin:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["admin_units_1"].queryset = AdministrativeUnit1.on_site.all()
 
 
 def in_site_country(units):
@@ -42,3 +42,10 @@ def keep_other_countries(selected, instance):
         pk__in=AdministrativeUnit1.on_site.values("pk")
     )
     return selected + list(others)
+
+
+class AdministrativeUnits1ModelFormMixin(AdministrativeUnits1FormMixin):
+    """Saving on one site keeps the units of other countries"""
+
+    def clean_admin_units_1(self):
+        return keep_other_countries(self.cleaned_data["admin_units_1"], self.instance)

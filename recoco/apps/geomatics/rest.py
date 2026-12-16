@@ -46,7 +46,7 @@ class AdministrativeUnit0ViewSet(viewsets.ReadOnlyModelViewSet):
 
 class CommuneViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
-        return models.Commune.objects.select_related(
+        return models.Commune.on_site.select_related(
             "admin_unit_1", "admin_unit_1__admin_unit_0"
         ).order_by("name")
 

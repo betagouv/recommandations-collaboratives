@@ -15,7 +15,10 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from recoco.apps.geomatics.forms import AdministrativeUnit1CodesField
+from recoco.apps.geomatics.forms import (
+    AdministrativeUnit1CodesField,
+    AdministrativeUnits1FormMixin,
+)
 
 from .config import SIGNUP_USER_ID_SESSION_KEY
 from .models import SiteConfiguration
@@ -149,7 +152,7 @@ class UserPasswordFirstTimeSetupForm(forms.Form):
                 raise ValidationError("Les mots de passe ne correspondent pas.")
 
 
-class AdvisorAccessRequestForm(forms.Form):
+class AdvisorAccessRequestForm(AdministrativeUnits1FormMixin, forms.Form):
     advisor_access_type = forms.ChoiceField(
         widget=forms.RadioSelect,
         choices=[

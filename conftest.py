@@ -9,6 +9,7 @@ from django.contrib.auth import models as auth_models
 from django.contrib.auth.models import Group, User
 from django.contrib.sites.models import Site
 from django.contrib.sites.shortcuts import get_current_site
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from guardian.shortcuts import assign_perm
@@ -17,21 +18,22 @@ from model_bakery.recipe import Recipe, related
 from rest_framework.test import APIClient
 
 from recoco.apps.api_keys.models import ServiceAPIKey
-from recoco.apps.geomatics.models import (
-    AdministrativeUnit0,
-    AdministrativeUnit1,
-    Country,
-)
-from recoco.apps.home.models import SiteConfiguration
 from recoco.apps.projects.models import Project, ProjectSite
+
+pytest_plugins = ["recoco.apps.geomatics.fixtures"]
 
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_db(django_db_setup, django_db_blocker):
     with django_db_blocker.unblock():
         call_command("update_permissions")
-        # a reused database may have been flushed by transactional tests
-        Country.objects.get_or_create(code="FR", defaults={"name": "France"})
+
+
+@pytest.fixture(autouse=True)
+def clear_cache():
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -51,48 +53,6 @@ def api_client():
 @pytest.fixture
 def current_site():
     return Site.objects.filter(domain="example.com").first()
-
-
-@pytest.fixture
-def site_country(current_site):
-    # transactional tests flush the country seeded by the migrations
-    country, _ = Country.objects.get_or_create(code="FR", defaults={"name": "France"})
-    if not SiteConfiguration.objects.filter(site=current_site).exists():
-        baker.make(SiteConfiguration, site=current_site, country=country)
-    return country
-
-
-@pytest.fixture
-def be_site(db):
-    belgium = baker.make(Country, code="BE", name="Belgique")
-    site = baker.make(Site)
-    baker.make(SiteConfiguration, site=site, country=belgium)
-    return site
-
-
-@pytest.fixture
-def units_01(site_country, be_site):
-    """A French and a Belgian department sharing the code "01"."""
-    fr_region = baker.make(
-        AdministrativeUnit0,
-        code="84",
-        name="Auvergne-Rhône-Alpes",
-        country=site_country,
-    )
-    be_region = baker.make(
-        AdministrativeUnit0,
-        code="WA",
-        name="Région wallonne",
-        country=Country.objects.get(code="BE"),
-    )
-    fr = baker.make(AdministrativeUnit1, code="01", name="Ain", admin_unit_0=fr_region)
-    be = baker.make(
-        AdministrativeUnit1,
-        code="01",
-        name="Brabant wallon",
-        admin_unit_0=be_region,
-    )
-    return fr, be
 
 
 @pytest.fixture
@@ -226,10 +186,10 @@ def malicious_file():
     return SimpleUploadedFile("fake-img.png", header, content_type="image/png")
 
 
-def setup_sesame_cookie(client, user):
+def ensure_sesame_cookie():
     delete_cache()
 
-    # somehow tests are flaky without this
+    # transactional tests flush the rows created by the migrations
     group, _ = CookieGroup.objects.get_or_create(
         name="Préférences", varname="preferences"
     )
@@ -238,6 +198,11 @@ def setup_sesame_cookie(client, user):
         name="enable-sesame",
         description="Garde trace de la dernière personne connectée pour autoriser la connexion par lien magique pendant la durée de vie de cookie pour la personne",
     )
+    return cookie
+
+
+def setup_sesame_cookie(client, user):
+    cookie = ensure_sesame_cookie()
 
     client.cookies.load(
         {
