@@ -85,10 +85,14 @@ def test_crm_organization_list_filters_organizations_by_name(request, client):
 
 
 @pytest.mark.django_db
-def test_crm_organization_list_filters_organizations_by_department(request, client):
+def test_crm_organization_list_filters_organizations_by_department(
+    request, client, site_country
+):
     site = get_current_site(request)
 
-    department = baker.make(geomatics.AdministrativeUnit1, code="01")
+    department = baker.make(
+        geomatics.AdministrativeUnit1, code="01", admin_unit_0__country=site_country
+    )
     other_department = baker.make(geomatics.AdministrativeUnit1, code="02")
 
     expected = baker.make(addressbook_models.Organization)
@@ -196,10 +200,12 @@ def test_crm_organization_update_page_with_permission(request, client):
 
 
 @pytest.mark.django_db
-def test_crm_organization_update_processing(request, client):
+def test_crm_organization_update_processing(request, client, site_country):
     site = get_current_site(request)
 
-    departments = baker.make(geomatics.AdministrativeUnit1, _quantity=4)
+    departments = baker.make(
+        geomatics.AdministrativeUnit1, _quantity=4, admin_unit_0__country=site_country
+    )
 
     org = baker.make(addressbook_models.Organization)
     org.sites.add(site)
@@ -407,6 +413,73 @@ def generate_orgs(request):
         orgs.append(o)
 
     return orgs, departments, site
+
+
+@pytest.mark.django_db
+def test_crm_organization_list_ignores_other_country_with_same_code(
+    request, client, site_country
+):
+    site = get_current_site(request)
+
+    department = baker.make(
+        geomatics.AdministrativeUnit1, code="01", admin_unit_0__country=site_country
+    )
+    be_department = baker.make(
+        geomatics.AdministrativeUnit1,
+        code="01",
+        admin_unit_0__country=baker.make(geomatics.Country, code="BE"),
+    )
+
+    expected = baker.make(addressbook_models.Organization)
+    expected.sites.add(site)
+    expected.admin_units_1.add(department)
+
+    unexpected = baker.make(addressbook_models.Organization)
+    unexpected.sites.add(site)
+    unexpected.admin_units_1.add(be_department)
+
+    url = reverse("crm-organization-list") + "?admin_units_1=01"
+
+    with login(client) as user:
+        assign_perm("use_crm", user, site)
+        response = client.get(url)
+
+    assert response.status_code == 200
+
+    assertContains(response, reverse("crm-organization-details", args=[expected.id]))
+    assertNotContains(
+        response, reverse("crm-organization-details", args=[unexpected.id])
+    )
+
+
+@pytest.mark.django_db
+def test_crm_organization_update_keeps_units_of_other_country(
+    request, client, site_country
+):
+    site = get_current_site(request)
+
+    be_department = baker.make(
+        geomatics.AdministrativeUnit1,
+        code="01",
+        admin_unit_0__country=baker.make(geomatics.Country, code="BE"),
+    )
+    department = baker.make(
+        geomatics.AdministrativeUnit1, code="02", admin_unit_0__country=site_country
+    )
+
+    org = baker.make(addressbook_models.Organization)
+    org.sites.add(site)
+    org.admin_units_1.add(be_department)
+
+    url = reverse("crm-organization-update", args=[org.id])
+    data = {"name": org.name, "admin_units_1": ["02"]}
+
+    with login(client) as user:
+        assign_perm("use_crm", user, site)
+        response = client.post(url, data=data)
+
+    assert response.status_code == 302
+    assert set(org.admin_units_1.all()) == {be_department, department}
 
 
 @pytest.mark.django_db

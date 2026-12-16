@@ -23,3 +23,12 @@ class AdministrativeUnit1Admin(admin.ModelAdmin):
 class CommuneAdmin(admin.ModelAdmin):
     search_fields = ["name", "postal", "insee"]
     list_display = ["name", "postal", "insee"]
+
+
+@admin.register(models.GeographicConfiguration)
+class GeographicConfigurationAdmin(admin.ModelAdmin):
+    list_display = ["name", "code", "country", "locale"]
+    list_filter = ["country"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return ["code"] if obj else []

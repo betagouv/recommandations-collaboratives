@@ -449,12 +449,9 @@ def presuggest_task(request, project_id):
         if not project.commune:
             continue
 
-        if recommandation.admin_units_1.all().count() > 0:
-            if (
-                project.commune.admin_unit_1.code
-                not in recommandation.admin_units_1.values_list("code", flat=True)
-            ):
-                continue
+        units = recommandation.admin_units_1.all()
+        if units and project.commune.admin_unit_1 not in units:
+            continue
 
         reco_tags = set(recommandation.condition_tags.values_list("name", flat=True))
         if reco_tags.issubset(signals):

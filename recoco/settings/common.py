@@ -172,6 +172,7 @@ TEMPLATES = [
                 "recoco.apps.projects.context_processors.matomo_context_processor",
                 "recoco.apps.home.context_processors.embed",
                 "recoco.apps.home.context_processors.sentry_frontend",
+                "recoco.apps.home.context_processors.country_config",
             ],
             "loaders": [
                 "dbtemplates.loader.Loader",
@@ -260,6 +261,7 @@ CONTENT_SECURITY_POLICY = {
             "wss://client.relay.crisp.chat/",
             "https://geo.api.gouv.fr/",
             "https://api-adresse.data.gouv.fr/",
+            "https://geoservices.wallonie.be/",
             "https://www.google.com",
             "https://stats.beta.gouv.fr",
             "https://sentry.incubateur.net",

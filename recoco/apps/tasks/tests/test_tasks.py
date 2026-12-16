@@ -34,6 +34,7 @@ from recoco.apps.resources import models as resources
 from recoco.utils import login
 
 from .. import models
+from ..forms import TaskRecommendationForm
 
 ########################################################################
 # Content sanitization
@@ -265,6 +266,20 @@ def test_task_suggestion_available_with_bare_project(request, client, project_re
         utils.assign_observer(user, project_ready, current_site)
         response = client.get(url)
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_task_recommendation_form_accepts_department_code(current_site, site_country):
+    dept = baker.make(
+        geomatics.AdministrativeUnit1, code="2A", admin_unit_0__country=site_country
+    )
+    resource = Recipe(resources.Resource, sites=[current_site]).make()
+    form = TaskRecommendationForm(
+        data={"text": "a text", "resource": resource.pk, "admin_units_1": ["2A"]}
+    )
+
+    assert form.is_valid(), form.errors
+    assert list(form.cleaned_data["admin_units_1"]) == [dept]
 
 
 @pytest.mark.django_db
@@ -1525,3 +1540,27 @@ def test_last_members_activity_not_updated_by_advisor_comment(
 
 
 # eof
+
+
+@pytest.mark.django_db
+def test_task_suggestion_ignores_reco_for_foreign_unit_with_same_code(
+    client, current_site, units_01
+):
+    fr_unit, be_unit = units_01
+    fr_reco = baker.make(
+        models.TaskRecommendation, site=current_site, text="fr", admin_units_1=[fr_unit]
+    )
+    baker.make(
+        models.TaskRecommendation, site=current_site, text="be", admin_units_1=[be_unit]
+    )
+    project = baker.make(
+        project_models.Project, sites=[current_site], commune__admin_unit_1=fr_unit
+    )
+
+    with login(client) as user:
+        utils.assign_observer(user, project, current_site)
+        response = client.get(
+            reverse("projects-project-tasks-suggest", args=(project.pk,))
+        )
+
+    assert [task.intent for task in response.context["tasks"]] == [fr_reco.text]

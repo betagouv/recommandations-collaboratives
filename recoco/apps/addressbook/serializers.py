@@ -16,10 +16,13 @@ from rest_framework.serializers import (
     SerializerMethodField,
 )
 
-from recoco.apps.geomatics.serializers import AdministrativeUnit1Serializer
+from recoco.apps.geomatics.forms import keep_other_countries
+from recoco.apps.geomatics.serializers import (
+    AdministrativeUnit1CodesField,
+    AdministrativeUnit1Serializer,
+)
 from recoco.rest_api.serializers import BaseSerializerMixin
 
-from ..geomatics.models import AdministrativeUnit1
 from .models import Contact, Organization, OrganizationGroup
 
 # OrganizationGroup serializers
@@ -90,9 +93,7 @@ class OrganizationWritableSerializer(OrganizationListSerializer):
     group_id = serializers.PrimaryKeyRelatedField(
         source="group", queryset=OrganizationGroup.objects, allow_null=True
     )
-    admin_units_1 = serializers.SlugRelatedField(
-        slug_field="code", queryset=AdministrativeUnit1.objects.all(), many=True
-    )
+    admin_units_1 = AdministrativeUnit1CodesField()
 
     class Meta:
         model = Organization
@@ -102,6 +103,9 @@ class OrganizationWritableSerializer(OrganizationListSerializer):
             "group_id",
             "admin_units_1",
         ]
+
+    def validate_admin_units_1(self, value):
+        return keep_other_countries(value, self.instance)
 
 
 class NestedOrganizationSerializer(OrganizationListSerializer):

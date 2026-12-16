@@ -24,32 +24,29 @@ from .serializers import (
 class AdministrativeUnit1ViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return (
-            models.AdministrativeUnit1.objects.all()
+            models.AdministrativeUnit1.on_site.all()
             .select_related("admin_unit_0")
             .order_by("name")
         )
 
     serializer_class = AdministrativeUnit1Serializer
-    # shortcut: code is unique per parent only, fine while France is the only
-    # country; switch to id or a country-scoped route when adding one
+    # shortcut: code is unique per level-0 unit only, check for duplicates when importing a new country
     lookup_field = "code"
 
 
 class AdministrativeUnit0ViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
-        return models.AdministrativeUnit0.objects.prefetch_related(
+        return models.AdministrativeUnit0.on_site.prefetch_related(
             "admin_units_1"
         ).order_by("name")
 
     serializer_class = AdministrativeUnit0Serializer
-    # shortcut: code is unique per parent only, fine while France is the only
-    # country; switch to id or a country-scoped route when adding one
     lookup_field = "code"
 
 
 class CommuneViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
-        return models.Commune.objects.select_related(
+        return models.Commune.on_site.select_related(
             "admin_unit_1", "admin_unit_1__admin_unit_0"
         ).order_by("name")
 

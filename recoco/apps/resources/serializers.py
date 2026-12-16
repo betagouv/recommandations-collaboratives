@@ -6,7 +6,8 @@ from taggit.serializers import TagListSerializerField, TaggitSerializer
 from recoco.rest_api.serializers import BaseSerializerMixin
 
 from ..addressbook.models import Contact
-from ..geomatics.models import AdministrativeUnit1
+from ..geomatics.forms import keep_other_countries
+from ..geomatics.serializers import AdministrativeUnit1CodesField
 from .models import Category, Resource, ResourceAddon
 
 
@@ -66,10 +67,11 @@ class ResourceSerializer(
     # keeps the API accepting/returning department codes (e.g. "01") instead
     # of the internal surrogate id, unaffected by AdministrativeUnit1.code no longer
     # being the primary key (caused by the geomatics i18n migration).
-    admin_units_1 = serializers.SlugRelatedField(
-        slug_field="code", queryset=AdministrativeUnit1.objects.all(), many=True
-    )
+    admin_units_1 = AdministrativeUnit1CodesField()
     nb_uses = serializers.IntegerField(required=False)
+
+    def validate_admin_units_1(self, value):
+        return keep_other_countries(value, self.instance)
 
 
 class ResourceDetailSerializer(ResourceSerializer):
