@@ -689,14 +689,14 @@ def test_create_prefilled_project_without_user_set_redirects(request, client):
 
 
 @pytest.mark.django_db
-def test_create_prefilled_project_creates_a_new_project(request, client):
+def test_create_prefilled_project_creates_a_new_project(request, client, site_country):
     site = get_current_site(request)
     baker.make(
-        home_models.SiteConfiguration,
-        site=site,
+        geomatics.Commune,
+        insee="62044",
+        postal="62170",
+        admin_unit_1__admin_unit_0__country=site_country,
     )
-
-    baker.make(geomatics.Commune, insee="62044", postal="62170")
 
     user_data = {
         "email": "my@email.com",

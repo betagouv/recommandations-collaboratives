@@ -206,12 +206,12 @@ class SiteConfiguration(models.Model):
     site = models.OneToOneField(
         Site, on_delete=models.CASCADE, related_name="configuration"
     )
-    country = models.ForeignKey(
-        "geomatics.Country",
+    geographic_configuration = models.ForeignKey(
+        "geomatics.GeographicConfiguration",
         on_delete=models.PROTECT,
         default="FR",
         related_name="site_configurations",
-        verbose_name="Pays",
+        verbose_name="Configuration géographique",
     )
 
     project_survey = models.ForeignKey(

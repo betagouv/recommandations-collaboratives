@@ -13,8 +13,8 @@ from model_bakery import baker
 from sesame.utils import get_query_string
 from waffle.testutils import override_flag
 
-from conftest import setup_sesame_cookie
-from recoco.apps.home.context_processors import embed
+from conftest import ensure_sesame_cookie, setup_sesame_cookie
+from recoco.apps.home.context_processors import country_config, embed
 from recoco.apps.home.middlewares import (
     CurrentSiteConfigurationMiddleware,
     EmbedMiddleware,
@@ -136,6 +136,10 @@ class TestSesameWithCookie:
 
 @pytest.mark.django_db
 class TestEnableSesameCookie:
+    @pytest.fixture(autouse=True)
+    def sesame_cookie(self, db):
+        ensure_sesame_cookie()
+
     def test_sets_cookie_if_consent(self, client):
         cookie_url = reverse("cookie_consent_accept_all")
         client.post(cookie_url)
@@ -400,3 +404,20 @@ class TestEmbedContextProcessor:
     def test_defaults_to_false_when_attribute_missing(self):
         request = Mock(spec=[])
         assert embed(request) == {"is_embedded": False}
+
+
+@pytest.mark.django_db
+def test_country_config_is_french_on_a_french_site(site_country, current_site):
+    request = Mock(site_config=current_site.configuration)
+    assert country_config(request)["country_config"]["code"] == "FR"
+
+
+@pytest.mark.django_db
+def test_country_config_is_walloon_on_a_walloon_site(be_site):
+    request = Mock(site_config=be_site.configuration)
+    assert country_config(request)["country_config"]["code"] == "WA"
+
+
+def test_country_config_is_none_without_site_configuration():
+    assert country_config(Mock(site_config=None))["country_config"] is None
+    assert country_config(Mock(spec=[]))["country_config"] is None

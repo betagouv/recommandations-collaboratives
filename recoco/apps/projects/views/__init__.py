@@ -428,7 +428,7 @@ def territory_filtering_queryset(user: User) -> QuerySet:
     ).distinct()
 
     return (
-        geomatics_models.AdministrativeUnit0.objects.filter(
+        geomatics_models.AdministrativeUnit0.on_site.filter(
             admin_units_1__in=department_queryset
         )
         .prefetch_related(Prefetch("admin_units_1", department_queryset))

@@ -144,6 +144,18 @@ def test_project_list_available_for_staff(request, client):
 
 
 @pytest.mark.django_db
+def test_project_list_regions_only_list_current_site_country(client, units_01):
+    url = reverse("projects-project-list")
+    with login(client, groups=["example_com_staff"]) as user:
+        user.profile.admin_units_1.set(units_01)
+        response = client.get(url)
+
+    assert [region["name"] for region in response.context["regions"]] == [
+        "Auvergne-Rhône-Alpes"
+    ]
+
+
+@pytest.mark.django_db
 def test_project_list_excludes_project_not_in_switchtender_departments(
     request, client, make_project
 ):

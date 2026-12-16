@@ -8,7 +8,7 @@ from taggit.forms import TagField, TagWidget
 from recoco.apps.addressbook import models as addressbook_models
 from recoco.apps.geomatics.forms import (
     AdministrativeUnit1CodesField,
-    keep_other_countries,
+    AdministrativeUnits1ModelFormMixin,
 )
 from recoco.apps.home import models as home_models
 
@@ -115,7 +115,7 @@ class CRMProfileForm(forms.ModelForm):
         ]
 
 
-class CRMOrganizationForm(forms.ModelForm):
+class CRMOrganizationForm(AdministrativeUnits1ModelFormMixin, forms.ModelForm):
     """Update an organization"""
 
     admin_units_1 = AdministrativeUnit1CodesField(required=False)
@@ -123,9 +123,6 @@ class CRMOrganizationForm(forms.ModelForm):
     class Meta:
         model = addressbook_models.Organization
         fields = ["name", "admin_units_1"]
-
-    def clean_admin_units_1(self):
-        return keep_other_countries(self.cleaned_data["admin_units_1"], self.instance)
 
 
 class CRMOrganizationMergeForm(forms.Form):
@@ -142,7 +139,7 @@ class CRMOrganizationMergeForm(forms.Form):
     org_ids = forms.MultipleChoiceField()
 
 
-class CRMAdvisorForm(forms.ModelForm):
+class CRMAdvisorForm(AdministrativeUnits1ModelFormMixin, forms.ModelForm):
     """Update an advisor profile department list"""
 
     admin_units_1 = AdministrativeUnit1CodesField(required=False)
@@ -150,9 +147,6 @@ class CRMAdvisorForm(forms.ModelForm):
     class Meta:
         model = home_models.UserProfile
         fields = ["admin_units_1"]
-
-    def clean_admin_units_1(self):
-        return keep_other_countries(self.cleaned_data["admin_units_1"], self.instance)
 
 
 class CRMSearchForm(forms.Form):

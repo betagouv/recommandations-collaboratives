@@ -1168,7 +1168,7 @@ def project_list(request):
     ).distinct()
 
     region_queryset = (
-        geomatics.AdministrativeUnit0.objects.filter(
+        geomatics.AdministrativeUnit0.on_site.filter(
             admin_units_1__in=department_queryset
         )
         .prefetch_related("admin_units_1")
