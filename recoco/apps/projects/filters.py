@@ -7,6 +7,7 @@ from django.db.models.functions import Cast
 from django.utils import timezone
 from rest_framework.filters import BaseFilterBackend
 
+from recoco.apps.geomatics.models import AdministrativeUnit1
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.apps.projects.models import Project
 from recoco.utils import has_perm
@@ -58,7 +59,8 @@ class AdministrativeUnit1Filter(BaseFilterBackend):
     def filter_queryset(self, request, queryset, view):
         departments = request.GET.getlist("admin_units_1", None)
         if departments:
-            queryset = queryset.filter(commune__admin_unit_1__code__in=departments)
+            units = AdministrativeUnit1.on_site.filter(code__in=departments)
+            queryset = queryset.filter(commune__admin_unit_1__in=units)
         return queryset
 
 

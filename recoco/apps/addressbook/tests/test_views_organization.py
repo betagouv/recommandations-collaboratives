@@ -5,6 +5,7 @@ from model_bakery import baker
 from model_bakery.recipe import Recipe
 from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 
+from recoco.apps.geomatics.models import AdministrativeUnit1
 from recoco.utils import login
 
 from ..models import Contact, Organization
@@ -211,3 +212,18 @@ def test_organization_update_error(current_site, client):
     assert updated_organization.name == organization.name
 
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_create_organization_with_corsican_department(site_country, client):
+    unit = baker.make(
+        AdministrativeUnit1, code="2A", admin_unit_0__country=site_country
+    )
+    url = reverse("addressbook-organization-create")
+
+    with login(client, groups=["example_com_staff"]):
+        data = {"name": "my organization", "admin_units_1": ["2A"]}
+        client.post(url, data=data)
+
+    organization = Organization.on_site.get(name="my organization")
+    assert list(organization.admin_units_1.all()) == [unit]

@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from recoco.apps.geomatics.models import AdministrativeUnit1
+from recoco.apps.geomatics.forms import AdministrativeUnit1CodesField
 
 from .config import SIGNUP_USER_ID_SESSION_KEY
 from .models import SiteConfiguration
@@ -160,9 +160,7 @@ class AdvisorAccessRequestForm(forms.Form):
         label="Sélection du territoire",
     )
 
-    admin_units_1 = forms.ModelMultipleChoiceField(
-        queryset=AdministrativeUnit1.objects.all(),
-        to_field_name="code",
+    admin_units_1 = AdministrativeUnit1CodesField(
         label="Départements",
         widget=forms.CheckboxSelectMultiple,
         required=False,

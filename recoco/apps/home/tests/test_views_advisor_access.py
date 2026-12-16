@@ -9,9 +9,10 @@ from model_bakery import baker
 from notifications import models as notifications_models
 
 from recoco import verbs
-from recoco.apps.geomatics.models import AdministrativeUnit1
+from recoco.apps.geomatics.models import AdministrativeUnit1, Country
 from recoco.apps.home.adapters import UVAccountAdapter
 from recoco.apps.home.config import SIGNUP_USER_ID_SESSION_KEY
+from recoco.apps.home.forms import AdvisorAccessRequestForm
 from recoco.apps.home.models import AdvisorAccessRequest, SiteConfiguration
 from recoco.utils import confirm_mail, login
 
@@ -41,18 +42,32 @@ class TestAdvisorAccessRequestView:
             assert response.url == "/"
 
     @pytest.mark.django_db
-    def test_get_request(self, client, current_site):
+    def test_get_request(self, client, current_site, site_country):
         user = baker.make(User)
-        baker.make(SiteConfiguration, site=current_site)
-        baker.make(AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques")
-        baker.make(AdministrativeUnit1, code="33", name="Gironde")
+        baker.make(
+            AdministrativeUnit1,
+            admin_unit_0__country=site_country,
+            code="64",
+            name="Pyrénées-Atlantiques",
+        )
+        baker.make(
+            AdministrativeUnit1,
+            admin_unit_0__country=site_country,
+            code="33",
+            name="Gironde",
+        )
         _set_signup_user_id_in_session(client, user)
 
         advisor_access_request = baker.make(
             AdvisorAccessRequest, site=current_site, user=user
         )
         advisor_access_request.admin_units_1.add(
-            baker.make(AdministrativeUnit1, code="40", name="Landes")
+            baker.make(
+                AdministrativeUnit1,
+                admin_unit_0__country=site_country,
+                code="40",
+                name="Landes",
+            )
         )
 
         response = client.get(reverse("advisor-access-request"))
@@ -67,12 +82,28 @@ class TestAdvisorAccessRequestView:
         assert response.context["selected_departments"] == ["40"]
 
     @pytest.mark.django_db(transaction=True)
-    def test_post_request(self, client, current_site, staff_user, admin_user):
+    def test_post_request(
+        self, client, current_site, site_country, staff_user, admin_user
+    ):
         user = baker.make(User)
-        baker.make(SiteConfiguration, site=current_site)
-        baker.make(AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques")
-        baker.make(AdministrativeUnit1, code="33", name="Gironde")
-        baker.make(AdministrativeUnit1, code="40", name="Landes")
+        baker.make(
+            AdministrativeUnit1,
+            admin_unit_0__country=site_country,
+            code="64",
+            name="Pyrénées-Atlantiques",
+        )
+        baker.make(
+            AdministrativeUnit1,
+            admin_unit_0__country=site_country,
+            code="33",
+            name="Gironde",
+        )
+        baker.make(
+            AdministrativeUnit1,
+            admin_unit_0__country=site_country,
+            code="40",
+            name="Landes",
+        )
         _set_signup_user_id_in_session(client, user)
 
         response = client.get(reverse("advisor-access-request"))
@@ -150,11 +181,15 @@ class TestAdvisorAccessRequestView:
 
     @pytest.mark.django_db(transaction=True)
     def test_post_request_national_no_dep_ok(
-        self, client, current_site, staff_user, admin_user
+        self, client, current_site, site_country, staff_user, admin_user
     ):
         user = baker.make(User)
-        baker.make(SiteConfiguration, site=current_site)
-        baker.make(AdministrativeUnit1, code="40", name="Landes")
+        baker.make(
+            AdministrativeUnit1,
+            admin_unit_0__country=site_country,
+            code="40",
+            name="Landes",
+        )
         _set_signup_user_id_in_session(client, user)
 
         response = client.get(reverse("advisor-access-request"))
@@ -187,10 +222,14 @@ class TestAdvisorAccessRequestView:
 
     @pytest.mark.django_db(transaction=True)
     def test_full_flow_redirect_proper_success_page(
-        self, client, current_site, mocker, staff_user, admin_user
+        self, client, current_site, site_country, mocker, staff_user, admin_user
     ):
-        baker.make(SiteConfiguration, site=current_site)
-        baker.make(AdministrativeUnit1, code="40", name="Landes")
+        baker.make(
+            AdministrativeUnit1,
+            admin_unit_0__country=site_country,
+            code="40",
+            name="Landes",
+        )
         user = baker.make(User, email="not-null@email.address")
         _set_signup_user_id_in_session(client, user)
 
@@ -249,11 +288,21 @@ class TestAdvisorAccessRequestModeratorView:
 
     @pytest.mark.django_db
     @patch("recoco.apps.projects.utils.is_project_moderator", Mock(return_value=True))
-    def test_get_request(self, client, current_site):
+    def test_get_request(self, client, current_site, site_country):
         advisor_access_request = baker.make(AdvisorAccessRequest, site=current_site)
         advisor_access_request.admin_units_1.add(
-            baker.make(AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques"),
-            baker.make(AdministrativeUnit1, code="33", name="Gironde"),
+            baker.make(
+                AdministrativeUnit1,
+                admin_unit_0__country=site_country,
+                code="64",
+                name="Pyrénées-Atlantiques",
+            ),
+            baker.make(
+                AdministrativeUnit1,
+                admin_unit_0__country=site_country,
+                code="33",
+                name="Gironde",
+            ),
         )
 
         url = reverse(
@@ -280,10 +329,24 @@ class TestAdvisorAccessRequestModeratorView:
 
     @pytest.mark.django_db
     @patch("recoco.apps.projects.utils.is_project_moderator", Mock(return_value=True))
-    def test_post_request(self, client, current_site):
+    def test_post_request(self, client, current_site, site_country):
         advisor_access_request = baker.make(AdvisorAccessRequest, site=current_site)
-        (baker.make(AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques"),)
-        (baker.make(AdministrativeUnit1, code="33", name="Gironde"),)
+        (
+            baker.make(
+                AdministrativeUnit1,
+                admin_unit_0__country=site_country,
+                code="64",
+                name="Pyrénées-Atlantiques",
+            ),
+        )
+        (
+            baker.make(
+                AdministrativeUnit1,
+                admin_unit_0__country=site_country,
+                code="33",
+                name="Gironde",
+            ),
+        )
 
         url = reverse(
             "advisor-access-request-moderator", args=[advisor_access_request.id]
@@ -315,3 +378,23 @@ class TestAdvisorAccessRequestModeratorView:
         assert list(
             advisor_access_request.admin_units_1.values_list("code", flat=True)
         ) == ["33", "64"]
+
+
+@pytest.mark.django_db
+def test_advisor_access_request_form_resolves_code_in_site_country(site_country):
+    belgium = baker.make(Country, code="BE")
+    fr_unit = baker.make(
+        AdministrativeUnit1, admin_unit_0__country=site_country, code="01"
+    )
+    baker.make(AdministrativeUnit1, admin_unit_0__country=belgium, code="01")
+
+    form = AdvisorAccessRequestForm(
+        data={
+            "advisor_access_type": "Regional",
+            "admin_units_1": ["01"],
+            "comment": "Merci",
+        }
+    )
+
+    assert form.is_valid(), form.errors
+    assert list(form.cleaned_data["admin_units_1"]) == [fr_unit]

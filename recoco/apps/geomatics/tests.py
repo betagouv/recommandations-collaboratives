@@ -7,17 +7,22 @@ authors: guillaume.libersat@beta.gouv.fr, raphael.marvie@beta.gouv.fr
 created: 2021-10-11 19:06:54 CEST
 """
 
+import copy
 import io
 from unittest.mock import mock_open, patch
 
 import pytest
+from django import forms
+from django.conf import settings
 from django.contrib.auth import models as auth_models
+from django.contrib.sites.models import Site
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError
 from django.urls import reverse
 from model_bakery import baker
 
+from recoco.apps.addressbook import models as addressbook_models
 from recoco.apps.geomatics.management.commands.loadcommunes import (
     get_department,
     get_france,
@@ -27,6 +32,7 @@ from recoco.apps.geomatics.management.commands.mergecommunes import merge_commun
 from recoco.apps.projects import models as project_models
 
 from . import models
+from .forms import AdministrativeUnit1CodesField, keep_other_countries
 
 
 @pytest.fixture(autouse=True)
@@ -409,4 +415,62 @@ def test_logged_in_user_can_access_geomatics_rest_endpoint(api_client, url_name)
     assert response.status_code == 200
 
 
+##### Country on site ######
+
+
+class AdministrativeUnitsForm(forms.Form):
+    admin_units_1 = AdministrativeUnit1CodesField(required=False)
+
+
+@pytest.mark.django_db
+def test_on_site_units_follow_the_current_site(units_01, be_site):
+    fr, be = units_01
+    assert list(models.AdministrativeUnit1.on_site.filter(code="01")) == [fr]
+    with settings.SITE_ID.override(be_site.pk):
+        assert list(models.AdministrativeUnit1.on_site.filter(code="01")) == [be]
+
+
+@pytest.mark.django_db
+def test_on_site_is_empty_without_site_configuration(units_01):
+    other_site = baker.make(Site)
+    with settings.SITE_ID.override(other_site.pk):
+        assert not models.AdministrativeUnit1.on_site.exists()
+
+
+@pytest.mark.django_db
+def test_codes_field_resolves_in_each_sites_country(units_01, be_site):
+    fr, be = units_01
+    form = AdministrativeUnitsForm(data={"admin_units_1": ["01"]})
+    assert form.is_valid()
+    assert list(form.cleaned_data["admin_units_1"]) == [fr]
+
+    with settings.SITE_ID.override(be_site.pk):
+        form = AdministrativeUnitsForm(data={"admin_units_1": ["01"]})
+        assert form.is_valid()
+        assert list(form.cleaned_data["admin_units_1"]) == [be]
+
+
+@pytest.mark.django_db
+def test_admin_units_1_detail_returns_current_sites_unit(api_client, units_01):
+    fr, _ = units_01
+    url = reverse("admin-units-1-detail", args=["01"])
+    assert api_client.get(url).json()["name"] == fr.name
+
+
+@pytest.mark.django_db
+def test_keep_other_countries_keeps_foreign_unit_and_drops_deselected_local(units_01):
+    fr, be = units_01
+    organization = baker.make(addressbook_models.Organization)
+    organization.admin_units_1.set([fr, be])
+    assert keep_other_countries([], organization) == [be]
+
+
 # eof
+
+
+@pytest.mark.django_db
+def test_codes_field_does_not_render_foreign_unit_as_local_one(units_01):
+    fr, be = units_01
+    field = copy.deepcopy(AdministrativeUnit1CodesField())
+    assert field.prepare_value([be]) == []
+    assert field.prepare_value([fr, be]) == ["01"]

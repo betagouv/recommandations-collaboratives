@@ -13,6 +13,7 @@ from django.db.models import Q
 from markdownx.fields import MarkdownxFormField
 
 from recoco.apps.addressbook.models import Contact
+from recoco.apps.geomatics.forms import AdministrativeUnit1CodesField
 from recoco.apps.projects import models as projects_models
 from recoco.apps.resources import models as resources_models
 from recoco.utils import is_staff_for_site
@@ -26,6 +27,10 @@ from . import models
 
 class TaskRecommendationForm(forms.ModelForm):
     """Form new task recommendation creation"""
+
+    admin_units_1 = AdministrativeUnit1CodesField(
+        label="Départements concernés", required=False
+    )
 
     class Meta:
         model = models.TaskRecommendation

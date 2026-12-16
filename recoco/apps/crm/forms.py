@@ -6,7 +6,10 @@ from markdownx.fields import MarkdownxFormField
 from taggit.forms import TagField, TagWidget
 
 from recoco.apps.addressbook import models as addressbook_models
-from recoco.apps.geomatics import models as geomatics_models
+from recoco.apps.geomatics.forms import (
+    AdministrativeUnit1CodesField,
+    keep_other_countries,
+)
 from recoco.apps.home import models as home_models
 
 from . import models
@@ -115,15 +118,14 @@ class CRMProfileForm(forms.ModelForm):
 class CRMOrganizationForm(forms.ModelForm):
     """Update an organization"""
 
-    admin_units_1 = forms.ModelMultipleChoiceField(
-        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
-        to_field_name="code",
-        required=False,
-    )
+    admin_units_1 = AdministrativeUnit1CodesField(required=False)
 
     class Meta:
         model = addressbook_models.Organization
         fields = ["name", "admin_units_1"]
+
+    def clean_admin_units_1(self):
+        return keep_other_countries(self.cleaned_data["admin_units_1"], self.instance)
 
 
 class CRMOrganizationMergeForm(forms.Form):
@@ -143,15 +145,14 @@ class CRMOrganizationMergeForm(forms.Form):
 class CRMAdvisorForm(forms.ModelForm):
     """Update an advisor profile department list"""
 
-    admin_units_1 = forms.ModelMultipleChoiceField(
-        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
-        to_field_name="code",
-        required=False,
-    )
+    admin_units_1 = AdministrativeUnit1CodesField(required=False)
 
     class Meta:
         model = home_models.UserProfile
         fields = ["admin_units_1"]
+
+    def clean_admin_units_1(self):
+        return keep_other_countries(self.cleaned_data["admin_units_1"], self.instance)
 
 
 class CRMSearchForm(forms.Form):

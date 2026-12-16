@@ -65,6 +65,7 @@ from recoco.apps.conversations.models import Message, RecommendationNode
 from recoco.apps.crm import filters, forms, models
 from recoco.apps.crm.forms import SiteConfigurationForm
 from recoco.apps.geomatics import models as geomatics
+from recoco.apps.geomatics.forms import in_site_country
 from recoco.apps.geomatics.serializers import AdministrativeUnit0Serializer
 from recoco.apps.home import models as home_models
 from recoco.apps.home.adapters import send_confirmation_email
@@ -906,7 +907,7 @@ def user_unset_advisor(request, user_id=None):
     profile = crm_user.profile
 
     if request.method == "POST":
-        profile.admin_units_1.clear()
+        profile.admin_units_1.remove(*in_site_country(profile.admin_units_1))
         group = get_group_for_site("advisor", request.site)
         crm_user.groups.remove(group)
         return redirect(reverse("crm-user-details", args=[crm_user.id]))
@@ -1336,7 +1337,7 @@ def resource_list(request):
     # has_perm_or_403(request.user, "use_crm", request.site)
     has_perm_or_403(request.user, "manage_resources", request.site)
 
-    departments = list(geomatics.AdministrativeUnit1.objects.values("code", "name"))
+    departments = list(geomatics.AdministrativeUnit1.on_site.values("code", "name"))
 
     categories = list(Category.on_site.values("id", "name").order_by("name"))
 

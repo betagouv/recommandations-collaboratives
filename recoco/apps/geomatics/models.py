@@ -7,6 +7,7 @@ authors: guillaume.libersat@beta.gouv.fr, raphael.marvie@beta.gouv.fr
 created: 2021-07-12 12:05:28 CEST
 """
 
+from django.conf import settings
 from django.db import models
 
 
@@ -24,8 +25,25 @@ class Country(models.Model):
         return self.name
 
 
+class CountryOnSiteManager(models.Manager):
+    """Units of the current site's country"""
+
+    def __init__(self, country_field):
+        super().__init__()
+        self.country_field = country_field
+
+    def get_queryset(self):
+        lookup = f"{self.country_field}__site_configurations__site_id"
+        return (
+            super().get_queryset().filter(**{lookup: settings.SITE_ID}).order_by("name")
+        )
+
+
 class AdministrativeUnit0(models.Model):
     """Represents a level-0 administrative unit (e.g. a region)"""
+
+    objects = models.Manager()
+    on_site = CountryOnSiteManager("country")
 
     country = models.ForeignKey(
         "Country",
@@ -54,6 +72,7 @@ class AdministrativeUnit1(models.Model):
     """Represents a level-1 administrative unit (e.g. a department)"""
 
     objects = AdministrativeUnit1Manager()
+    on_site = CountryOnSiteManager("admin_unit_0__country")
 
     admin_unit_0 = models.ForeignKey(
         "AdministrativeUnit0", on_delete=models.CASCADE, related_name="admin_units_1"
