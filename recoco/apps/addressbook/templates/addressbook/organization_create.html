@@ -42,8 +42,8 @@
                     </p>
                 </div>
                 <div class="w-100 d-flex flex-column select-custom fr-mt-2v">
-                    {{ form.departments.errors }}
-                    {% include "tools/searchable_list.html" with list=form.departments label=form.departments.label search_list_id=form.departments.id_for_label search_options="['name']" item_label="département" %}
+                    {{ form.admin_units_1.errors }}
+                    {% include "tools/searchable_list.html" with list=form.admin_units_1 label=form.admin_units_1.label search_list_id=form.admin_units_1.id_for_label search_options="['name']" item_label="département" %}
                 </div>
             </div>
             <input type="submit" value="Créer" class="button filled">

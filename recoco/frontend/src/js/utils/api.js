@@ -151,7 +151,7 @@ export function searchContactsUrl(
   }
   url = `/api/addressbook/contacts/?${params}`;
   if (departments.length) {
-    departments = departments.map((code) => `departments=${code}`).join('&');
+    departments = departments.map((code) => `admin_units_1=${code}`).join('&');
     url = url + '&' + departments;
   }
   return url;
