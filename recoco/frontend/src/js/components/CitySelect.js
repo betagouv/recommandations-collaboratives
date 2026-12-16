@@ -7,7 +7,7 @@ import {
 import { communesUrl } from '../utils/api';
 
 
-Alpine.data('CitySelect', ({required = false, requestMethod = 'GET', dsfr = false} = {}) => {
+Alpine.data('CitySelect', ({required = false, requestMethod = 'GET', dsfr = false, countryConfig} = {}) => {
   return {
     // other default properties
     isLoading: false,
@@ -18,6 +18,7 @@ Alpine.data('CitySelect', ({required = false, requestMethod = 'GET', dsfr = fals
     currentInsee: null,
     requestMethod: requestMethod,
     dsfr: dsfr,
+    countryConfig: countryConfig && JSON.parse(countryConfig.innerText),
 
     init() {
       if (!this.$refs.postcode || !this.$refs.insee) {
@@ -25,7 +26,7 @@ Alpine.data('CitySelect', ({required = false, requestMethod = 'GET', dsfr = fals
       }
       ['focusout', 'input'].forEach((event) => {
         this.$refs.postcode.addEventListener(event, (e) => {
-          const errors = required && e.target.value.length < 5;
+          const errors = required && e.target.value.length < this.countryConfig.postcode.length;
           removeAndAddClassConditionaly(
             errors,
             e.target.parentElement,
