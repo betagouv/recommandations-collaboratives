@@ -1416,6 +1416,28 @@ def test_project_list_excludes_non_site_projects_for_user(make_project):
 
 
 @pytest.mark.django_db
+def test_regional_advisor_scope_uses_units_of_site_country(make_project, site_country):
+    current_site = sites.Site.objects.get_current()
+    belgium = baker.make(geomatics.Country, code="BE")
+    fr_dept = baker.make(
+        geomatics.AdministrativeUnit1, admin_unit_0__country=site_country, code="01"
+    )
+    be_dept = baker.make(
+        geomatics.AdministrativeUnit1, admin_unit_0__country=belgium, code="01"
+    )
+    fr_project = make_project(site=current_site, commune__admin_unit_1=fr_dept)
+    make_project(site=current_site, commune__admin_unit_1=be_dept)
+
+    user = Recipe(auth.User).make()
+    get_group_for_site("advisor", site=current_site).user_set.add(user)
+    user.profile.admin_units_1.add(fr_dept)
+
+    result = list(models.Project.on_site.for_user(user))
+
+    assert result == [fr_project]
+
+
+@pytest.mark.django_db
 def test_last_members_activity_is_updated_by_document_upload_from_member(
     client, request, project, good_file
 ):

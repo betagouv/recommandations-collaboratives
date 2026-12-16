@@ -1,9 +1,11 @@
 from django.contrib.sites.shortcuts import get_current_site
+from django.db.models import Prefetch
 from rest_framework.filters import BaseFilterBackend
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
+from recoco.apps.geomatics.models import AdministrativeUnit1
 from recoco.rest_api.filters import StrictWordTrigramSimilaritySearchFilter
 from recoco.rest_api.pagination import StandardResultsSetPagination
 from recoco.utils import has_perm
@@ -50,8 +52,14 @@ class OrganizationViewSet(ModelViewSet):
     search_min_rank = 0.05
 
     def get_queryset(self):
-        return Organization.on_site.all().prefetch_related(
-            "admin_units_1__admin_unit_0"
+        queryset = Organization.on_site.all()
+        if self.action not in ("list", "retrieve"):
+            return queryset
+        return queryset.prefetch_related(
+            Prefetch(
+                "admin_units_1",
+                AdministrativeUnit1.on_site.select_related("admin_unit_0"),
+            )
         )
 
     def get_serializer_class(self):
@@ -95,7 +103,8 @@ class AdministrativeUnit1FilterBackend(BaseFilterBackend):
         admin_units_1 = request.query_params.getlist("admin_units_1")
         if not admin_units_1:
             return queryset
-        return queryset.filter(organization__admin_units_1__code__in=admin_units_1)
+        units = AdministrativeUnit1.on_site.filter(code__in=admin_units_1)
+        return queryset.filter(organization__admin_units_1__in=units)
 
 
 class ContactViewSet(ModelViewSet):

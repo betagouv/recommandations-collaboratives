@@ -25,6 +25,7 @@ from pytest_django.asserts import assertContains
 
 from recoco import verbs
 from recoco.apps.conversations import models as conversations_models
+from recoco.apps.geomatics.models import Country
 from recoco.apps.tasks import models as tasks_models
 from recoco.utils import get_group_for_site, login
 
@@ -175,6 +176,30 @@ def test_project_list_includes_only_projects_in_switchtender_departments(
         "unread_public_messages": 1,
         "project_id": str(project.id),
     }
+
+
+@pytest.mark.django_db
+def test_project_list_admin_units_1_filter_uses_site_country(
+    request, api_client, make_project, site_country, staff_user
+):
+    site = get_current_site(request)
+    belgium = baker.make(Country, code="BE")
+    fr_project = make_project(
+        site=site,
+        commune__admin_unit_1__code="01",
+        commune__admin_unit_1__admin_unit_0__country=site_country,
+    )
+    make_project(
+        site=site,
+        commune__admin_unit_1__code="01",
+        commune__admin_unit_1__admin_unit_0__country=belgium,
+    )
+
+    api_client.force_authenticate(user=staff_user)
+    response = api_client.get(f"{reverse('projects-list')}?admin_units_1=01")
+
+    assert response.status_code == 200
+    assert [p["id"] for p in response.data["results"]] == [fr_project.pk]
 
 
 @pytest.mark.django_db
@@ -357,7 +382,7 @@ def test_project_list_search_filter_fulltext(request, api_client):
 
 
 @pytest.mark.django_db
-def test_project_list_search_filter_departments(request, api_client):
+def test_project_list_search_filter_departments(request, api_client, site_country):
     site = get_current_site(request)
     user = baker.make(auth_models.User, is_superuser=True)
 
@@ -370,6 +395,7 @@ def test_project_list_search_filter_departments(request, api_client):
         commune__postal="99666",
         commune__insee="AZ37",
         commune__admin_unit_1__code="62",
+        commune__admin_unit_1__admin_unit_0__country=site_country,
     )
 
     # honeypot one
@@ -381,6 +407,7 @@ def test_project_list_search_filter_departments(request, api_client):
         commune__postal="99333",
         commune__insee="28838",
         commune__admin_unit_1__code="10",
+        commune__admin_unit_1__admin_unit_0__country=site_country,
     )
 
     api_client.force_authenticate(user=user)

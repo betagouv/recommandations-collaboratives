@@ -17,6 +17,12 @@ from model_bakery.recipe import Recipe, related
 from rest_framework.test import APIClient
 
 from recoco.apps.api_keys.models import ServiceAPIKey
+from recoco.apps.geomatics.models import (
+    AdministrativeUnit0,
+    AdministrativeUnit1,
+    Country,
+)
+from recoco.apps.home.models import SiteConfiguration
 from recoco.apps.projects.models import Project, ProjectSite
 
 pytest_plugins = ["recoco.apps.geomatics.fixtures"]
@@ -26,6 +32,8 @@ pytest_plugins = ["recoco.apps.geomatics.fixtures"]
 def setup_db(django_db_setup, django_db_blocker):
     with django_db_blocker.unblock():
         call_command("update_permissions")
+        # a reused database may have been flushed by transactional tests
+        Country.objects.get_or_create(code="FR", defaults={"name": "France"})
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -45,6 +53,48 @@ def api_client():
 @pytest.fixture
 def current_site():
     return Site.objects.filter(domain="example.com").first()
+
+
+@pytest.fixture
+def site_country(current_site):
+    # transactional tests flush the country seeded by the migrations
+    country, _ = Country.objects.get_or_create(code="FR", defaults={"name": "France"})
+    if not SiteConfiguration.objects.filter(site=current_site).exists():
+        baker.make(SiteConfiguration, site=current_site, country=country)
+    return country
+
+
+@pytest.fixture
+def be_site(db):
+    belgium = baker.make(Country, code="BE", name="Belgique")
+    site = baker.make(Site)
+    baker.make(SiteConfiguration, site=site, country=belgium)
+    return site
+
+
+@pytest.fixture
+def units_01(site_country, be_site):
+    """A French and a Belgian department sharing the code "01"."""
+    fr_region = baker.make(
+        AdministrativeUnit0,
+        code="84",
+        name="Auvergne-Rhône-Alpes",
+        country=site_country,
+    )
+    be_region = baker.make(
+        AdministrativeUnit0,
+        code="WA",
+        name="Région wallonne",
+        country=Country.objects.get(code="BE"),
+    )
+    fr = baker.make(AdministrativeUnit1, code="01", name="Ain", admin_unit_0=fr_region)
+    be = baker.make(
+        AdministrativeUnit1,
+        code="01",
+        name="Brabant wallon",
+        admin_unit_0=be_region,
+    )
+    return fr, be
 
 
 @pytest.fixture
