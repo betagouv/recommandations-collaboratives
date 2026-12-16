@@ -1,5 +1,5 @@
 import Alpine from 'alpinejs';
-import api, { regionsUrl, departmentsUrl } from '../utils/api';
+import api, { adminUnits0Url, adminUnits1Url } from '../utils/api';
 
 Alpine.data(
   'DepartmentsSelector',
@@ -25,14 +25,14 @@ Alpine.data(
       async init() {
         try {
           if (!listZone && filterByRegions) {
-            this.regions = (await api.get(regionsUrl())).data.map((region) => {
+            this.regions = (await api.get(adminUnits0Url())).data.map((region) => {
               return { ...region, active: false };
             });
           }
           if (selectedDepartments) {
             this.initSelectedDepartments();
           }
-          this.allDepartments = await api.get(departmentsUrl()).then((response) => response.data);
+          this.allDepartments = await api.get(adminUnits1Url()).then((response) => response.data);
         } catch (error) {
           throw new Error('Error fetching regions or departments', error);
         }
@@ -145,7 +145,7 @@ Alpine.data(
         this.regions = this.regions.map((region) => ({
           ...region,
           active: this.territorySelectAll,
-          departments: region.departments.map((department) => ({
+          departments: region.admin_units_1.map((department) => ({
             ...department,
             active: this.territorySelectAll,
           })),

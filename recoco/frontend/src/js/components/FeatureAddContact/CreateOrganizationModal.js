@@ -1,7 +1,7 @@
 import Alpine from 'alpinejs';
 import api, {
   searchOrganizationGroupsUrl,
-  departmentsUrl,
+  adminUnits1Url,
   organizationsUrl,
   organizationGroupsUrl,
   getOrganizationById,
@@ -80,7 +80,7 @@ Alpine.data('CreateOrganizationModal', (data = null) => {
     },
     async showDepartments() {
       try {
-        const response = await api.get(departmentsUrl());
+        const response = await api.get(adminUnits1Url());
         this.departments = response.data;
       } catch (error) {
         throw new Error('Error while fetching departments ', error);
