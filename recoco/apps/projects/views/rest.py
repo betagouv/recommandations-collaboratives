@@ -54,8 +54,8 @@ from recoco.utils import (
 
 from .. import models, signals
 from ..filters import (
+    AdministrativeUnit1Filter,
     DefaultNoDeletedFilter,
-    DepartmentsFilter,
     PluginLookupsFilter,
     ProjectActivityFilter,
     ProjectAssignedToUserFilter,
@@ -159,7 +159,7 @@ class ProjectDetail(
     def get_queryset(self):
         # todo all_on_site should not be necessary after cleaning recoco_sync 2122
         return models.Project.all_on_site.with_site_status().select_related(
-            "commune__department__region",
+            "commune__admin_unit_1__admin_unit_0",
         )
 
     def get(self, request, project_id, format=None):
@@ -250,7 +250,7 @@ class ProjectListCreate(ListCreateAPIView):
     filter_backends = [
         TagsFilterbackend,
         WatsonSearchFilter,
-        DepartmentsFilter,
+        AdministrativeUnit1Filter,
         ProjectActivityFilter,
         ProjectSiteStatusFilter,
         ProjectAssignedToUserFilter,
@@ -322,7 +322,7 @@ class ProjectListCreate(ListCreateAPIView):
             )
             .with_perf_prefetch("owner")
             .select_related(
-                "commune__department__region",
+                "commune__admin_unit_1__admin_unit_0",
             )
         )
 
@@ -814,7 +814,7 @@ def fetch_site_projects_with_ids(site, ids):
     """Return site projects with given ids including annotations."""
     return (
         models.Project.objects.filter(id__in=ids)
-        .prefetch_related("commune__department")
+        .prefetch_related("commune__admin_unit_1")
         .prefetch_related("switchtenders__profile")
         .prefetch_related("project_sites")
         .prefetch_related("switchtenders__profile__organization")

@@ -16,10 +16,10 @@ from rest_framework.serializers import (
     SerializerMethodField,
 )
 
-from recoco.apps.geomatics.serializers import DepartmentSerializer
+from recoco.apps.geomatics.serializers import AdministrativeUnit1Serializer
 from recoco.rest_api.serializers import BaseSerializerMixin
 
-from ..geomatics.models import Department
+from ..geomatics.models import AdministrativeUnit1
 from .models import Contact, Organization, OrganizationGroup
 
 # OrganizationGroup serializers
@@ -44,7 +44,7 @@ class OrganizationSerializer(BaseSerializerMixin, ModelSerializer):
             "id",
             "name",
             "group",
-            "departments",
+            "admin_units_1",
         ]
 
     def save(self, **kwargs):
@@ -52,7 +52,7 @@ class OrganizationSerializer(BaseSerializerMixin, ModelSerializer):
 
 
 class OrganizationListSerializer(OrganizationSerializer):
-    departments = SerializerMethodField()
+    admin_units_1 = SerializerMethodField()
     group = OrganizationGroupSerializer(read_only=True)
 
     _link = HyperlinkedIdentityField(view_name="api-addressbook-organization-detail")
@@ -64,17 +64,17 @@ class OrganizationListSerializer(OrganizationSerializer):
             "id",
             "name",
             "group",
-            "departments",
+            "admin_units_1",
             "_link",
             "_search_rank",
         ]
 
-    def get_departments(self, obj):
-        return [dep.code for dep in obj.departments.all()]
+    def get_admin_units_1(self, obj):
+        return [dep.code for dep in obj.admin_units_1.all()]
 
 
 class OrganizationDetailSerializer(OrganizationListSerializer):
-    departments = DepartmentSerializer(read_only=True, many=True)
+    admin_units_1 = AdministrativeUnit1Serializer(read_only=True, many=True)
 
     class Meta:
         model = Organization
@@ -82,7 +82,7 @@ class OrganizationDetailSerializer(OrganizationListSerializer):
             "id",
             "name",
             "group",
-            "departments",
+            "admin_units_1",
         ]
 
 
@@ -90,8 +90,8 @@ class OrganizationWritableSerializer(OrganizationListSerializer):
     group_id = serializers.PrimaryKeyRelatedField(
         source="group", queryset=OrganizationGroup.objects, allow_null=True
     )
-    departments = serializers.SlugRelatedField(
-        slug_field="code", queryset=Department.objects.all(), many=True
+    admin_units_1 = serializers.SlugRelatedField(
+        slug_field="code", queryset=AdministrativeUnit1.objects.all(), many=True
     )
 
     class Meta:
@@ -100,7 +100,7 @@ class OrganizationWritableSerializer(OrganizationListSerializer):
             "id",
             "name",
             "group_id",
-            "departments",
+            "admin_units_1",
         ]
 
 

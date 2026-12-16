@@ -124,20 +124,20 @@ def test_resource_list_contains_only_resource_with_category(request, client):
 @pytest.mark.django_db
 def test_resource_list_contains_only_resource_with_area(request, client):
     current_site = get_current_site(request)
-    departments = Recipe(geomatics.Department).make(_quantity=3)
+    departments = Recipe(geomatics.AdministrativeUnit1).make(_quantity=3)
     resource1 = Recipe(
         models.Resource,
         sites=[current_site],
         title="selected resource",
         status=models.Resource.PUBLISHED,
-        departments=departments[1:],
+        admin_units_1=departments[1:],
     ).make()
     resource2 = Recipe(
         models.Resource,
         sites=[current_site],
         title="unselected resource",
         status=models.Resource.PUBLISHED,
-        departments=departments[:1],
+        admin_units_1=departments[:1],
     ).make()
     resource_national = Recipe(
         models.Resource,
@@ -155,7 +155,7 @@ def test_resource_list_contains_only_resource_with_area(request, client):
             projects_models.Project,
             sites=[current_site],
             projectmember_set=[membership],
-            commune__department=departments[1],
+            commune__admin_unit_1=departments[1],
         ).make()
         response = client.get(url)
     detail_url = reverse("resources-resource-detail", args=[resource1.id])
@@ -375,14 +375,14 @@ def test_duplication_creates_new_ds_resource_mapping(request, client, current_si
         created_by=baker.make(User),
         category=baker.make(resources_models.Category),
     ).make()
-    dep = Recipe(geomatics.Department).make()
+    dep = Recipe(geomatics.AdministrativeUnit1).make()
     ds_resource = Recipe(
         ds_models.DSResource,
         name="initial_name",
         schema='{"field": "this is a json"}',
         resource=old_resource,
     ).make()
-    ds_resource.departments.set([dep])
+    ds_resource.admin_units_1.set([dep])
     ds_mapping = Recipe(
         ds_models.DSMapping,
         ds_resource=ds_resource,
@@ -413,8 +413,8 @@ def test_duplication_creates_new_ds_resource_mapping(request, client, current_si
         assert new_ds_resource is not None
         assert new_ds_resource.schema == ds_resource.schema
         assert ds_resource.name in new_ds_resource.name
-        assert set(new_ds_resource.departments.all()) == set(
-            ds_resource.departments.all()
+        assert set(new_ds_resource.admin_units_1.all()) == set(
+            ds_resource.admin_units_1.all()
         )
 
         assert (

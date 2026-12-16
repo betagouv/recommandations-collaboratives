@@ -126,7 +126,7 @@ def project_list_export_csv(request):
             submitted_by = "Inconnu"
 
         row = [
-            project.commune.department.code if project.commune else "??",
+            project.commune.admin_unit_1.code if project.commune else "??",
             project.commune.insee if project.commune else "??",
             project.commune.name if project.commune else "??",
             project.name,

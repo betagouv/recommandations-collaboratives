@@ -7,7 +7,7 @@ from django.db import models
 from django.utils.functional import cached_property
 from model_utils.models import TimeStampedModel
 
-from recoco.apps.geomatics.models import Department
+from recoco.apps.geomatics.models import AdministrativeUnit1
 from recoco.apps.home.models import SiteConfiguration
 from recoco.apps.resources.models import Resource
 from recoco.apps.survey.models import Question, QuestionSet
@@ -25,8 +25,8 @@ class DSResource(TimeStampedModel):
     resource = models.ForeignKey(
         Resource, null=True, blank=True, on_delete=models.SET_NULL
     )
-    departments = models.ManyToManyField(
-        Department,
+    admin_units_1 = models.ManyToManyField(
+        AdministrativeUnit1,
         blank=True,
         related_name="demarches_simplifiees",
         verbose_name="Départements concernés",

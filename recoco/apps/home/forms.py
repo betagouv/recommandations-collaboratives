@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from recoco.apps.geomatics.models import Department
+from recoco.apps.geomatics.models import AdministrativeUnit1
 
 from .config import SIGNUP_USER_ID_SESSION_KEY
 from .models import SiteConfiguration
@@ -160,8 +160,8 @@ class AdvisorAccessRequestForm(forms.Form):
         label="Sélection du territoire",
     )
 
-    departments = forms.ModelMultipleChoiceField(
-        queryset=Department.objects.all(),
+    admin_units_1 = forms.ModelMultipleChoiceField(
+        queryset=AdministrativeUnit1.objects.all(),
         to_field_name="code",
         label="Départements",
         widget=forms.CheckboxSelectMultiple,
@@ -178,10 +178,10 @@ class AdvisorAccessRequestForm(forms.Form):
     def clean(self):
         cleaned_data = super().clean()
         advisor_access_type = cleaned_data.get("advisor_access_type")
-        departments = cleaned_data.get("departments")
+        departments = cleaned_data.get("admin_units_1")
         if advisor_access_type == "Regional" and not departments:
             self.add_error(
-                "departments", "Merci de sélectionner au moins un département."
+                "admin_units_1", "Merci de sélectionner au moins un département."
             )
         return cleaned_data
 

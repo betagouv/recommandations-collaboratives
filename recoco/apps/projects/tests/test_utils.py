@@ -31,25 +31,25 @@ def test_get_regional_actors_for_project(client, request, make_project):
     group_current_site = auth.Group.objects.get(name="example_com_advisor")
     group_other_site, _ = auth.Group.objects.get_or_create(name="another_com_advisor")
 
-    dept62 = baker.make(geomatics.Department, code="62")
-    dept80 = baker.make(geomatics.Department, code="80")
-    dept59 = baker.make(geomatics.Department, code="59")
+    dept62 = baker.make(geomatics.AdministrativeUnit1, code="62")
+    dept80 = baker.make(geomatics.AdministrativeUnit1, code="80")
+    dept59 = baker.make(geomatics.AdministrativeUnit1, code="59")
 
     site = get_current_site(request)
 
     switchtenderA = baker.make(auth.User, groups=[group_current_site])
-    switchtenderA.profile.departments.set([dept62, dept80])
+    switchtenderA.profile.admin_units_1.set([dept62, dept80])
 
     switchtenderB = baker.make(auth.User, groups=[group_current_site])
-    switchtenderB.profile.departments.set([dept59, dept80])
+    switchtenderB.profile.admin_units_1.set([dept59, dept80])
 
     switchtenderC = baker.make(auth.User, groups=[group_current_site])
-    switchtenderC.profile.departments.set([])
+    switchtenderC.profile.admin_units_1.set([])
 
     switchtenderD = baker.make(auth.User, groups=[group_other_site])
-    switchtenderD.profile.departments.set([dept59, dept62])
+    switchtenderD.profile.admin_units_1.set([dept59, dept62])
 
-    project = make_project(site=site, status="READY", commune__department=dept62)
+    project = make_project(site=site, status="READY", commune__admin_unit_1=dept62)
 
     selected_actors = utils.get_regional_actors_for_project(site, project)
 
@@ -66,10 +66,10 @@ def test_check_if_switchtends_any_project(request, client, project):
 
     group = auth.Group.objects.get(name="example_com_advisor")
 
-    dept62 = baker.make(geomatics.Department, code="62")
+    dept62 = baker.make(geomatics.AdministrativeUnit1, code="62")
 
     switchtender = baker.make(auth.User, groups=[group])
-    switchtender.profile.departments.set([dept62])
+    switchtender.profile.admin_units_1.set([dept62])
 
     userA = baker.make(auth.User)
     userB = baker.make(auth.User)
@@ -304,9 +304,9 @@ def test_reactivation_by_activity_does_not_remember(project_ready):
 # ----------------------------------------------
 # in_allowed_departments
 # ----------------------------------------------
-# Regression tests for the geomatics i18n Phase 2 migration: Department's
+# Regression tests for the geomatics i18n Phase 2 migration: AdministrativeUnit1's
 # primary key moved from `code` (a string) to a surrogate `id` (an integer),
-# so comparing `project.commune.department_id` against a list of `code`
+# so comparing `project.commune.admin_unit_1_id` against a list of `code`
 # values would always be False after the migration (right table, wrong
 # column - see GEOMATIC_I18N.md).
 @pytest.mark.django_db
@@ -320,11 +320,11 @@ def test_in_allowed_departments_true_when_project_department_is_allowed(
     request, make_project
 ):
     current_site = get_current_site(request)
-    dept = baker.make(geomatics.Department, code="62")
+    dept = baker.make(geomatics.AdministrativeUnit1, code="62")
     user = baker.make(auth.User)
-    user.profile.departments.set([dept])
+    user.profile.admin_units_1.set([dept])
 
-    project = make_project(site=current_site, commune__department=dept)
+    project = make_project(site=current_site, commune__admin_unit_1=dept)
 
     assert utils.in_allowed_departments(user, project) is True
 
@@ -334,12 +334,12 @@ def test_in_allowed_departments_false_when_project_department_is_not_allowed(
     request, make_project
 ):
     current_site = get_current_site(request)
-    allowed_dept = baker.make(geomatics.Department, code="62")
-    other_dept = baker.make(geomatics.Department, code="80")
+    allowed_dept = baker.make(geomatics.AdministrativeUnit1, code="62")
+    other_dept = baker.make(geomatics.AdministrativeUnit1, code="80")
     user = baker.make(auth.User)
-    user.profile.departments.set([allowed_dept])
+    user.profile.admin_units_1.set([allowed_dept])
 
-    project = make_project(site=current_site, commune__department=other_dept)
+    project = make_project(site=current_site, commune__admin_unit_1=other_dept)
 
     assert not utils.in_allowed_departments(user, project)
 

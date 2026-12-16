@@ -9,7 +9,7 @@ from model_bakery import baker
 from notifications import models as notifications_models
 
 from recoco import verbs
-from recoco.apps.geomatics.models import Department
+from recoco.apps.geomatics.models import AdministrativeUnit1
 from recoco.apps.home.adapters import UVAccountAdapter
 from recoco.apps.home.config import SIGNUP_USER_ID_SESSION_KEY
 from recoco.apps.home.models import AdvisorAccessRequest, SiteConfiguration
@@ -44,15 +44,15 @@ class TestAdvisorAccessRequestView:
     def test_get_request(self, client, current_site):
         user = baker.make(User)
         baker.make(SiteConfiguration, site=current_site)
-        baker.make(Department, code="64", name="Pyrénées-Atlantiques")
-        baker.make(Department, code="33", name="Gironde")
+        baker.make(AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques")
+        baker.make(AdministrativeUnit1, code="33", name="Gironde")
         _set_signup_user_id_in_session(client, user)
 
         advisor_access_request = baker.make(
             AdvisorAccessRequest, site=current_site, user=user
         )
-        advisor_access_request.departments.add(
-            baker.make(Department, code="40", name="Landes")
+        advisor_access_request.admin_units_1.add(
+            baker.make(AdministrativeUnit1, code="40", name="Landes")
         )
 
         response = client.get(reverse("advisor-access-request"))
@@ -70,9 +70,9 @@ class TestAdvisorAccessRequestView:
     def test_post_request(self, client, current_site, staff_user, admin_user):
         user = baker.make(User)
         baker.make(SiteConfiguration, site=current_site)
-        baker.make(Department, code="64", name="Pyrénées-Atlantiques")
-        baker.make(Department, code="33", name="Gironde")
-        baker.make(Department, code="40", name="Landes")
+        baker.make(AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques")
+        baker.make(AdministrativeUnit1, code="33", name="Gironde")
+        baker.make(AdministrativeUnit1, code="40", name="Landes")
         _set_signup_user_id_in_session(client, user)
 
         response = client.get(reverse("advisor-access-request"))
@@ -85,7 +85,7 @@ class TestAdvisorAccessRequestView:
             reverse("advisor-access-request"),
             data={
                 "advisor_access_type": "Regional",
-                "departments": ["64", "33"],
+                "admin_units_1": ["64", "33"],
                 "comment": "Merci pour votre aide !",
             },
         )
@@ -94,13 +94,13 @@ class TestAdvisorAccessRequestView:
 
         advisor_access_request = (
             AdvisorAccessRequest.objects.filter(site=current_site)
-            .prefetch_related("departments")
+            .prefetch_related("admin_units_1")
             .first()
         )
         assert advisor_access_request is not None
         assert advisor_access_request.user == user
         assert advisor_access_request.status == "PENDING"
-        assert advisor_access_request.departments.count() == 2
+        assert advisor_access_request.admin_units_1.count() == 2
         assert advisor_access_request.comment == "Merci pour votre aide !"
 
         assert (
@@ -121,7 +121,7 @@ class TestAdvisorAccessRequestView:
             reverse("advisor-access-request"),
             data={
                 "advisor_access_type": "Regional",
-                "departments": ["64", "33", "40"],
+                "admin_units_1": ["64", "33", "40"],
                 "comment": "Test comment",
             },
         )
@@ -133,7 +133,7 @@ class TestAdvisorAccessRequestView:
 
         advisor_access_request.refresh_from_db()
         assert AdvisorAccessRequest.objects.count() == 1
-        assert advisor_access_request.departments.count() == 3
+        assert advisor_access_request.admin_units_1.count() == 3
         assert advisor_access_request.comment == "Test comment"
 
         # should not notify again if request is only modified
@@ -154,7 +154,7 @@ class TestAdvisorAccessRequestView:
     ):
         user = baker.make(User)
         baker.make(SiteConfiguration, site=current_site)
-        baker.make(Department, code="40", name="Landes")
+        baker.make(AdministrativeUnit1, code="40", name="Landes")
         _set_signup_user_id_in_session(client, user)
 
         response = client.get(reverse("advisor-access-request"))
@@ -176,13 +176,13 @@ class TestAdvisorAccessRequestView:
 
         advisor_access_request = (
             AdvisorAccessRequest.objects.filter(site=current_site)
-            .prefetch_related("departments")
+            .prefetch_related("admin_units_1")
             .first()
         )
         assert advisor_access_request is not None
         assert advisor_access_request.user == user
         assert advisor_access_request.status == "PENDING"
-        assert advisor_access_request.departments.count() == 0
+        assert advisor_access_request.admin_units_1.count() == 0
         assert advisor_access_request.comment == "Merci pour votre aide !"
 
     @pytest.mark.django_db(transaction=True)
@@ -190,7 +190,7 @@ class TestAdvisorAccessRequestView:
         self, client, current_site, mocker, staff_user, admin_user
     ):
         baker.make(SiteConfiguration, site=current_site)
-        baker.make(Department, code="40", name="Landes")
+        baker.make(AdministrativeUnit1, code="40", name="Landes")
         user = baker.make(User, email="not-null@email.address")
         _set_signup_user_id_in_session(client, user)
 
@@ -251,9 +251,9 @@ class TestAdvisorAccessRequestModeratorView:
     @patch("recoco.apps.projects.utils.is_project_moderator", Mock(return_value=True))
     def test_get_request(self, client, current_site):
         advisor_access_request = baker.make(AdvisorAccessRequest, site=current_site)
-        advisor_access_request.departments.add(
-            baker.make(Department, code="64", name="Pyrénées-Atlantiques"),
-            baker.make(Department, code="33", name="Gironde"),
+        advisor_access_request.admin_units_1.add(
+            baker.make(AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques"),
+            baker.make(AdministrativeUnit1, code="33", name="Gironde"),
         )
 
         url = reverse(
@@ -282,8 +282,8 @@ class TestAdvisorAccessRequestModeratorView:
     @patch("recoco.apps.projects.utils.is_project_moderator", Mock(return_value=True))
     def test_post_request(self, client, current_site):
         advisor_access_request = baker.make(AdvisorAccessRequest, site=current_site)
-        (baker.make(Department, code="64", name="Pyrénées-Atlantiques"),)
-        (baker.make(Department, code="33", name="Gironde"),)
+        (baker.make(AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques"),)
+        (baker.make(AdministrativeUnit1, code="33", name="Gironde"),)
 
         url = reverse(
             "advisor-access-request-moderator", args=[advisor_access_request.id]
@@ -292,7 +292,10 @@ class TestAdvisorAccessRequestModeratorView:
         with login(client):
             response = client.post(
                 url,
-                data={"advisor_access_type": "Regional", "departments": ["dummy_code"]},
+                data={
+                    "advisor_access_type": "Regional",
+                    "admin_units_1": ["dummy_code"],
+                },
             )
             assert response.status_code == 200
             assert response.context["form"].errors is not None
@@ -301,7 +304,7 @@ class TestAdvisorAccessRequestModeratorView:
                 url,
                 data={
                     "advisor_access_type": "Regional",
-                    "departments": ["64", "33"],
+                    "admin_units_1": ["64", "33"],
                     "comment": "Merci pour votre aide !",
                 },
             )
@@ -310,5 +313,5 @@ class TestAdvisorAccessRequestModeratorView:
 
         advisor_access_request.refresh_from_db()
         assert list(
-            advisor_access_request.departments.values_list("code", flat=True)
+            advisor_access_request.admin_units_1.values_list("code", flat=True)
         ) == ["33", "64"]

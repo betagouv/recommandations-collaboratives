@@ -146,5 +146,5 @@ class AdvisorAccessRequestAdmin(admin.ModelAdmin):
             super()
             .get_queryset(request)
             .select_related("user", "handled_by")
-            .prefetch_related("departments")
+            .prefetch_related("admin_units_1")
         )

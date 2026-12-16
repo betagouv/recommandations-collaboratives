@@ -573,12 +573,12 @@ def format_commune(commune):
         "name": commune.name,
         "insee": commune.insee,
         "postal": commune.postal,
-        "department": {
-            "code": commune.department.code,
-            "name": commune.department.name,
-            "region": {
-                "code": commune.department.region.code,
-                "name": commune.department.region.name,
+        "admin_unit_1": {
+            "code": commune.admin_unit_1.code,
+            "name": commune.admin_unit_1.name,
+            "admin_unit_0": {
+                "code": commune.admin_unit_1.admin_unit_0.code,
+                "name": commune.admin_unit_1.admin_unit_0.name,
             },
         },
         "latitude": commune.latitude,

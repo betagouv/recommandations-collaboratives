@@ -11,7 +11,7 @@ from recoco.apps.demarches_simplifiees.services import (
     find_ds_resource_for_project,
     make_ds_data_from_project,
 )
-from recoco.apps.geomatics.models import Commune, Department
+from recoco.apps.geomatics.models import AdministrativeUnit1, Commune
 from recoco.apps.home.models import SiteConfiguration
 from recoco.apps.projects.models import Project, ProjectMember
 from recoco.apps.resources.models import Resource
@@ -40,23 +40,23 @@ class TestfindDSResourceForProject:
     @pytest.mark.django_db
     def test_filter_dept(self):
         resource = baker.make(Resource)
-        dept_64 = baker.make(Department, code="64")
-        dept_01 = baker.make(Department, code="01")
+        dept_64 = baker.make(AdministrativeUnit1, code="64")
+        dept_01 = baker.make(AdministrativeUnit1, code="01")
         ds_resource = baker.make(
             DSResource,
             resource=resource,
-            departments=[dept_64],
+            admin_units_1=[dept_64],
         )
         assert (
             find_ds_resource_for_project(
-                project=baker.make(Project, commune__department=dept_01),
+                project=baker.make(Project, commune__admin_unit_1=dept_01),
                 resource=resource,
             )
             is None
         )
         assert (
             find_ds_resource_for_project(
-                project=baker.make(Project, commune__department=dept_64),
+                project=baker.make(Project, commune__admin_unit_1=dept_64),
                 resource=resource,
             )
             == ds_resource
@@ -239,14 +239,14 @@ def test_create_ds_prefill_link_no_ds_resource():
 
 @pytest.mark.django_db
 def test_return_ds_prefill_link_calls_ds_data_with_prefill(client):
-    department = baker.make(Department)
-    commune = baker.make(Commune, department=department)
+    department = baker.make(AdministrativeUnit1)
+    commune = baker.make(Commune, admin_unit_1=department)
     project = baker.make(Project, commune=commune)
     resource = baker.make(Resource)
     ds_resource = baker.make(
         DSResource,
         resource=resource,
-        departments=[commune.department],
+        admin_units_1=[commune.admin_unit_1],
         schema={"number": 42},
     )
     task = baker.make(Task, resource=resource, project=project)

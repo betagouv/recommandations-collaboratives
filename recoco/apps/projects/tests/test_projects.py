@@ -147,19 +147,19 @@ def test_project_list_available_for_staff(request, client):
 def test_project_list_excludes_project_not_in_switchtender_departments(
     request, client, make_project
 ):
-    department = Recipe(geomatics.Department, code="00").make()
+    department = Recipe(geomatics.AdministrativeUnit1, code="00").make()
     site = get_current_site(request)
     baker.make(home_models.SiteConfiguration, site=site)
 
     project = make_project(
         site=site,
-        commune__department__code="01",
+        commune__admin_unit_1__code="01",
     )
 
     url = reverse("projects-project-list")
     with login(client, groups=["example_com_advisor"]) as user:
         utils.assign_advisor(user, project, site)
-        user.profile.departments.add(department)
+        user.profile.admin_units_1.add(department)
         response = client.get(url, follow=True)
 
     detail_url = reverse("projects-project-detail", args=[project.id])
@@ -308,15 +308,15 @@ def test_project_knowledge_available_for_restricted_switchtender(
         project_survey__name="Test survey",
     )
 
-    other = Recipe(geomatics.Department, code="02").make()
+    other = Recipe(geomatics.AdministrativeUnit1, code="02").make()
     project = make_project(
         site=current_site,
-        commune__departments__code="01",
+        commune__admin_unit_1s__code="01",
     )
     url = reverse("projects-project-detail-knowledge", args=[project.id])
     with login(client, groups=["example_com_advisor"]) as user:
         utils.assign_advisor(user, project, current_site)
-        user.profile.departments.add(other)
+        user.profile.admin_units_1.add(other)
         response = client.get(url)
     assert response.status_code == 200
 
@@ -379,14 +379,14 @@ def test_project_conversations_available_for_owner(request, client, project):
 def test_project_conversations_available_for_regional_advisor(
     request, client, make_project
 ):
-    dpt = Recipe(geomatics.Department, code="01").make()
+    dpt = Recipe(geomatics.AdministrativeUnit1, code="01").make()
     site = get_current_site(request)
 
-    project = make_project(site=site, commune__department=dpt)
+    project = make_project(site=site, commune__admin_unit_1=dpt)
     url = reverse("projects-project-detail-conversations", args=[project.id])
     with login(client, groups=["example_com_advisor"]) as user:
         utils.assign_advisor(user, project, site)
-        user.profile.departments.add(dpt)
+        user.profile.admin_units_1.add(dpt)
         response = client.get(url)
     assert response.status_code == 200
 
@@ -408,17 +408,17 @@ def test_project_conversations_available_for_assigned_advisor(request, client, p
 def test_project_conversations_not_available_for_nonregional_advisor(
     request, client, make_project
 ):
-    other = Recipe(geomatics.Department, code="02").make()
+    other = Recipe(geomatics.AdministrativeUnit1, code="02").make()
     site = get_current_site(request)
 
     project = make_project(
         site=site,
-        commune__departments__code="01",
+        commune__admin_unit_1s__code="01",
     )
 
     url = reverse("projects-project-detail-conversations", args=[project.id])
     with login(client, groups=["example_com_advisor"]) as user:
-        user.profile.departments.add(other)
+        user.profile.admin_units_1.add(other)
         response = client.get(url)
     assert response.status_code == 403
 
@@ -461,14 +461,14 @@ def test_project_internal_followup_available_for_assigned_advisor(
 def test_project_internal_followup_not_available_for_restricted_switchtender(
     request, client, make_project
 ):
-    other = Recipe(geomatics.Department, code="02").make()
+    other = Recipe(geomatics.AdministrativeUnit1, code="02").make()
     project = make_project(
         site=get_current_site(request),
-        commune__departments__code="01",
+        commune__admin_unit_1s__code="01",
     )
     url = reverse("projects-project-detail-internal-followup", args=[project.id])
     with login(client, groups=["example_com_advisor"]) as user:
-        user.profile.departments.add(other)
+        user.profile.admin_units_1.add(other)
         response = client.get(url)
     assert response.status_code == 403
 
@@ -520,15 +520,15 @@ def test_project_internal_followup_tracking_available_for_assigned_advisor(
 def test_project_internal_followup_tracking_not_available_for_restricted_switchtender(
     request, client, make_project
 ):
-    other = Recipe(geomatics.Department, code="02").make()
+    other = Recipe(geomatics.AdministrativeUnit1, code="02").make()
     project = make_project(
-        site=get_current_site(request), commune__departments__code="01"
+        site=get_current_site(request), commune__admin_unit_1s__code="01"
     )
     url = reverse(
         "projects-project-detail-internal-followup-tracking", args=[project.id]
     )
     with login(client, groups=["example_com_advisor"]) as user:
-        user.profile.departments.add(other)
+        user.profile.admin_units_1.add(other)
         response = client.get(url)
     assert response.status_code == 403
 
@@ -1224,7 +1224,7 @@ def test_regional_switchtender_can_observe_project(request, client):
     project = Recipe(models.Project, commune=commune, sites=[current_site]).make()
 
     with login(client, groups=["example_com_advisor"]) as user:
-        user.profile.departments.set([project.commune.department.pk])
+        user.profile.admin_units_1.set([project.commune.admin_unit_1.pk])
         user.profile.sites.add(current_site)
 
         response = client.post(

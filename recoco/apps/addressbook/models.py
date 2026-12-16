@@ -88,8 +88,8 @@ class Organization(TimeStampedModel):
         unique=True,
     )
 
-    departments = models.ManyToManyField(
-        geomatics_models.Department,
+    admin_units_1 = models.ManyToManyField(
+        geomatics_models.AdministrativeUnit1,
         blank=True,
         related_name="organizations",
         verbose_name="Départements concernés",
@@ -108,7 +108,7 @@ class Organization(TimeStampedModel):
 
     @property
     def has_departments(self):
-        return self.departments.exists()
+        return self.admin_units_1.exists()
 
     @classmethod
     def get_or_create(cls, name):

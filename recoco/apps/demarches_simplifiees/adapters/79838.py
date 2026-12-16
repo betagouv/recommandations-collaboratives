@@ -25,8 +25,8 @@ def make(project: Project) -> dict[str, Any]:
             {
                 "champ_Q2hhbXAtMzUzNTIxMA": commune.insee,
                 "champ_Q2hhbXAtMzUyMDc0NA": [commune.postal],
-                "champ_Q2hhbXAtMzUyMDc3OA": commune.department.code,
-                "champ_Q2hhbXAtMzUyMDc4MA": commune.department.region.code,
+                "champ_Q2hhbXAtMzUyMDc3OA": commune.admin_unit_1.code,
+                "champ_Q2hhbXAtMzUyMDc4MA": commune.admin_unit_1.admin_unit_0.code,
             }
         )
 

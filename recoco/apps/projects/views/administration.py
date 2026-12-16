@@ -61,7 +61,7 @@ def project_administration(request, project_id):
         models.Project.objects.filter(sites=request.site)
         .with_site_status()
         .with_unread_notifications(user_id=request.user.id)
-        .select_related("commune__department")
+        .select_related("commune__admin_unit_1")
         .prefetch_related("switchtender_sites"),
         pk=project_id,
     )
@@ -331,7 +331,7 @@ def access_collaborator_invite(request, project_id):
     """Invite a collectivity member"""
 
     project = get_object_or_404(
-        models.Project.objects.select_related("commune__department"),
+        models.Project.objects.select_related("commune__admin_unit_1"),
         sites=request.site,
         pk=project_id,
     )
@@ -429,7 +429,7 @@ def access_collaborator_delete(request, project_id: int, username: str):
 def access_advisor_invite(request, project_id):
     """Invite an advisor"""
     project = get_object_or_404(
-        models.Project.objects.select_related("commune__department"),
+        models.Project.objects.select_related("commune__admin_unit_1"),
         sites=request.site,
         pk=project_id,
     )
@@ -450,7 +450,7 @@ def access_advisor_invite(request, project_id):
 def access_advisor_resend_invite(request, project_id, invite_id):
     """Resend invitation for an advisor"""
     project = get_object_or_404(
-        models.Project.objects.select_related("commune__department"),
+        models.Project.objects.select_related("commune__admin_unit_1"),
         sites=request.site,
         pk=project_id,
     )
