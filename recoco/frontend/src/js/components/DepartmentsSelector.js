@@ -50,7 +50,7 @@ Alpine.data(
           this.regions = this.regions.map((region) => {
             return {
               ...region,
-              departments: region.departments.map((department) => ({
+              admin_units_1: region.admin_units_1.map((department) => ({
                 ...department,
                 active: selectedDepartments.includes(department.code),
               })),
@@ -58,8 +58,8 @@ Alpine.data(
           });
           this.regions.forEach((region) => {
             region.active =
-              region.departments.length ===
-              region.departments.filter((department) => department.active)
+              region.admin_units_1.length ===
+              region.admin_units_1.filter((department) => department.active)
                 .length;
           });
           this.territorySelectAll =
@@ -102,14 +102,14 @@ Alpine.data(
         if (this.regions) {
           this.regions = this.regions.map((region) => ({
             ...region,
-            departments: region.departments.map((department) => ({
+            admin_units_1: region.admin_units_1.map((department) => ({
               ...department,
               active: willActivate
                 ? this.userDepartments.includes(department.code)
                 : false,
             })),
             active: willActivate
-              ? region.departments.every((d) =>
+              ? region.admin_units_1.every((d) =>
                   this.userDepartments.includes(d.code)
                 )
               : false,
@@ -145,7 +145,7 @@ Alpine.data(
         this.regions = this.regions.map((region) => ({
           ...region,
           active: this.territorySelectAll,
-          departments: region.admin_units_1.map((department) => ({
+          admin_units_1: region.admin_units_1.map((department) => ({
             ...department,
             active: this.territorySelectAll,
           })),
@@ -166,7 +166,7 @@ Alpine.data(
         this.regions = this.regions.map((region) => {
           if (region.code === selectedRegion.code) {
             region.active = !region.active;
-            region.departments = region.departments.map((department) => ({
+            region.admin_units_1 = region.admin_units_1.map((department) => ({
               ...department,
               active: region.active,
             }));
@@ -190,7 +190,7 @@ Alpine.data(
       handleDepartmentFilter(selectedDepartment) {
         this.regions = this.regions.map((region) => ({
           ...region,
-          departments: region.departments.map((department) => {
+          admin_units_1: region.admin_units_1.map((department) => {
             if (department.code === selectedDepartment.code) {
               department.active = !department.active;
             }
@@ -198,8 +198,8 @@ Alpine.data(
             return department;
           }),
           active:
-            region.departments.length ===
-            region.departments.filter((department) => department.active).length,
+            region.admin_units_1.length ===
+            region.admin_units_1.filter((department) => department.active).length,
         }));
 
         this.territorySelectAll =
@@ -218,7 +218,7 @@ Alpine.data(
       extractDepartmentFromSelectedRegions(regions) {
         const extractedDepartements = regions
           .flatMap((region) =>
-            region.departments.map(
+            region.admin_units_1.map(
               (department) => department.active && department.code
             )
           )
@@ -258,8 +258,10 @@ Alpine.data(
           if (checkedDepartments.length === 0) {
             this.label = 'Aucun département sélectionné';
           } else if (checkedDepartments.length === 1) {
-            const departmentName = this.allDepartments.find(x => x.code === checkedDepartments[0]).name;
-            this.label = `${checkedDepartments[0]} - ${departmentName}`;
+            const departmentName = this.allDepartments.find(x => x.code === checkedDepartments[0])?.name;
+            this.label = departmentName
+              ? `${checkedDepartments[0]} - ${departmentName}`
+              : checkedDepartments[0];
           } else if (checkedDepartments.length === this.allDepartments.length) {
             this.label = 'Tous les départements';
           } else if (checkedDepartments.length > 1) {
