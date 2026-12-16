@@ -75,7 +75,7 @@ export function projectsUrl({
   url = '/api/projects/?' + params.toString();
 
   if (departments.length) {
-    departments = departments.map((code) => `departments=${code}`).join('&');
+    departments = departments.map((code) => `admin_units_1=${code}`).join('&');
     url = url + '&' + departments;
   }
   if (status.length) {

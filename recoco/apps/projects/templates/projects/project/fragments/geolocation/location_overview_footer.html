@@ -17,6 +17,6 @@
             {{ project.commune.name }} {{ project.commune.postal }}
             {% if project.commune.insee %}(INSEE: {{ project.commune.insee }}){% endif %}
         </span>
-        <span>{{ project.commune.department }} - {{ project.commune.department.region }}</span>
+        <span>{{ project.commune.admin_unit_1 }} - {{ project.commune.admin_unit_1.admin_unit_0 }}</span>
     </p>
 </div>
