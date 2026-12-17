@@ -41,7 +41,7 @@
             <template x-if="departments">
                 <div class="fr-p-3v modal-create-organization__block"
                      x-data="{objectsToSelect: departments}">
-                    {% include "tools/contacts/multi_select.html" with placeholder="Sélectionnez vos départements" label="Départements (facultatif)" helptext="Si l'organisation n'est active que sur certains territoires, sélectionnez-les ici." %}
+                    {% include "tools/contacts/multi_select.html" with placeholder="Sélectionnez vos "|add:country_config.admin_unit_1.label|add:"s"|lower|capfirst label=country_config.admin_unit_1.label|add:"s (facultatif)" helptext="Si l'organisation n'est active que sur certains territoires, sélectionnez-les ici." %}
                 </div>
             </template>
             <div class="fr-p-3v modal-create-organization__block">

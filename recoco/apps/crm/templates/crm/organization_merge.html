@@ -76,10 +76,10 @@
                                 <p class="fr-mb-0">
                                     <span class="fr-icon-map-pin-2-line fr-icon--sm fr-mr-1v crm-merge__org-card--text" aria-hidden="true"></span>
                                     {% if summary.departments %}
-                                        Départements :
+                                        {{ country_config.admin_unit_1.label }}s :
                                         {% for dpt in summary.departments %}{{ dpt.name }} ({{ dpt.code }}){% if not forloop.last %}, {% endif %}{% endfor %}
                                     {% else %}
-                                        Aucun département
+                                        {{ country_config.admin_unit_1.none_label }}
                                     {% endif %}
                                 </p>
                             </div>
@@ -93,7 +93,7 @@
                         <ul>
                             <li>Une seule organisation sera conservée : les autres seront supprimées.</li>
                             <li>
-                                Les <strong>membres</strong> (demandeurs et conseillers), les <strong>dossiers</strong>, les <strong>départements</strong> et les <strong>contacts</strong> des organisations fusionnées seront rattachés à l'organisation conservée.
+                                Les <strong>membres</strong> (demandeurs et conseillers), les <strong>dossiers</strong>, les <strong>{{ country_config.admin_unit_1.label|lower }}s</strong> et les <strong>contacts</strong> des organisations fusionnées seront rattachés à l'organisation conservée.
                             </li>
                         </ul>
                     </div>
@@ -105,7 +105,7 @@
                         <div class="fr-col-12 fr-col-md-6">
                             <p class="fr-text--bold fr-mb-1w">
                                 <span class="fr-icon-map-pin-2-line fr-mr-1v" aria-hidden="true"></span>
-                                Départements
+                                {{ country_config.admin_unit_1.label }}s
                             </p>
                             <ul class="crm-merge__recap-list">
                                 {% for dpt in departments %}

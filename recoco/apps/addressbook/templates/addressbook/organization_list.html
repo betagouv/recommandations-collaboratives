@@ -51,7 +51,7 @@
         <table class="table">
             <tr>
                 <th>Nom</th>
-                <th>Départements</th>
+                <th>{{ country_config.admin_unit_1.label }}s</th>
             </tr>
             {% for organization in organizations %}
                 <tr>
@@ -63,7 +63,7 @@
                             {{ department.name }} ({{ department.code }})
                             {% if not forloop.last %}/{% endif %}
                         {% empty %}
-                            France
+                            {{ country_config.name }}
                         {% endfor %}
                     </td>
                 </tr>

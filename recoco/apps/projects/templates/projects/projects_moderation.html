@@ -242,7 +242,7 @@
                                     </div>
                                     <div>
                                         {% if advisor.admin_units_1.count %}
-                                            <span class="fr-m-3v moderation-advisor__texte">Demande d’accès sur les départements :</span>
+                                            <span class="fr-m-3v moderation-advisor__texte">Demande d’accès sur les {{ country_config.admin_unit_1.label|lower }}s :</span>
                                             <div class="moderation-advisor__departments fr-m-3v">
                                                 {% for department in advisor.admin_units_1.all %}
                                                     <span class="moderation-advisor__department"

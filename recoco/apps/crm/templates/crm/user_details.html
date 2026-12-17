@@ -75,12 +75,12 @@
                 {% endif %}
                 <!-- Departments (if advisor) -->
                 {% if crm_user_is_advisor %}
-                    <span class="user-crm__user-information fr-icon-target-line fr-icon--sm fr-mb-3v">Départements :
+                    <span class="user-crm__user-information fr-icon-target-line fr-icon--sm fr-mb-3v">{{ country_config.admin_unit_1.label }}s :
                         {% for dpt in crm_user.profile.admin_units_1.all %}
                             {{ dpt.code }}
                             {% if not forloop.last %},{% endif %}
                         {% empty %}
-                            France entière
+                            {{ country_config.name }} entière
                         {% endfor %}
                     </span>
                 {% endif %}
