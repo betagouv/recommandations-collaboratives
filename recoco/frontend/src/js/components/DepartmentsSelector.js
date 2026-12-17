@@ -269,7 +269,7 @@ Alpine.data(
           } else if (checkedDepartments.length === this.allDepartments.length) {
             this.label = this.adminUnit1?.all_label;
           } else if (checkedDepartments.length > 1) {
-            this.label = `${checkedDepartments.length} ${this.adminUnit1?.label.toLowerCase()}s sélectionnés`;
+            this.label = `${checkedDepartments.length} ${this.adminUnit1?.label.toLowerCase()}s`;
           } else {
             this.label = this.adminUnit1?.mine_label;
           }
