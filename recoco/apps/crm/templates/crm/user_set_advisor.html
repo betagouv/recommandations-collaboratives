@@ -36,8 +36,8 @@
                 <form method="post" action="{% url 'crm-user-set-advisor' crm_user.pk %}">
                     {% csrf_token %}
                     <div class="w-50 d-flex flex-column select-custom fr-mb-3w">
-                        {{ form.departments.errors }}
-                        {% include "tools/searchable_list.html" with list=form.departments label=form.departments.label search_list_id=form.departments.id_for_label search_options="['name']" item_label="département" %}
+                        {{ form.admin_units_1.errors }}
+                        {% include "tools/searchable_list.html" with list=form.admin_units_1 label=form.admin_units_1.label search_list_id=form.admin_units_1.id_for_label search_options="['name']" item_label="département" %}
                         <button class="fr-m-2v btn btn-primary">Assigner ces départements</button>
                         <a class="fr-m-2v" href="{% url 'crm-user-update' crm_user.pk %}">Annuler et revenir à l'édition du profil</a>
                     </div>

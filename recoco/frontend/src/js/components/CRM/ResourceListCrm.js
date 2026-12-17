@@ -162,8 +162,8 @@ Alpine.data('ResourceListCrm', (departments, categories) => ({
     return resource?.expires_on && new Date(resource?.expires_on) < new Date();
   },
   resourceDepartmentsLabel(resource) {
-    if (resource?.departments.length) {
-      let departments = [...resource?.departments];
+    if (resource?.admin_units_1.length) {
+      let departments = [...resource?.admin_units_1];
       departments = departments.map((department) => this.departmentsMap[department]);
       return departments.join(', ');
     }

@@ -84,7 +84,7 @@
                 {% if crm_user_is_advisor %}
                     <div class="fr-mt-2v">
                         <i>Départements de conseil :</i>
-                        {% for dpt in crm_user.profile.departments.all %}
+                        {% for dpt in crm_user.profile.admin_units_1.all %}
                             {{ dpt }} ({{ dpt.code }})
                             {% if not forloop.last %},{% endif %}
                         {% empty %}

@@ -46,7 +46,7 @@
                          @selected-departments="onSelected($event.detail)"
                          @user-close-selector="$nextTick(() => $el.closest('form').submit())">
                         <template x-for="code in (allSelected ? [] : selectedCodes)" :key="code">
-                            <input type="hidden" name="departments" :value="code">
+                            <input type="hidden" name="admin_units_1" :value="code">
                         </template>
                         {% include "projects/project/fragments/departments_selector/departments_selector.html" with label="Tous les départements" filter_by_regions=True select_all=False selected_departments=selected_departments label_filter="Départements :" extra_classes="inline-chevron" %}
                     </div>
@@ -122,7 +122,7 @@
                                         </div>
                                     </td>
                                     <td>
-                                        {% with departments=organization.departments.all %}
+                                        {% with departments=organization.admin_units_1.all %}
                                             <div class="d-flex flex-wrap gap-1">
                                                 {% for dpt in departments|slice:":8" %}
                                                     <span>{{ dpt.name }} ({{ dpt.code }}){% if not forloop.last %}, {% endif %}</span>
