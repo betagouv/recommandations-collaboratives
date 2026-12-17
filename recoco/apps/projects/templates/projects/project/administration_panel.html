@@ -103,7 +103,7 @@
                                     </template>
                                 </select>
                                 <template x-if="cities && cities.length == 0 && postal">
-                                    <span class="text-danger text-end">Aucune commune trouvée, vérifiez le code postal ?</span>
+                                    <span class="text-danger text-end">Aucune {{ country_config.commune.label|lower }} trouvée, vérifiez le {{ country_config.postcode.label|lower }} ?</span>
                                 </template>
                             </div>
                         </div>

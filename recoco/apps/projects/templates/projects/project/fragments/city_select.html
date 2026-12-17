@@ -14,14 +14,14 @@
                        class="fr-py-3w placeholder-grey form-control {% if form.postcode.errors %}is-invalid{% endif %}"
                        id="input-project-address"
                        name="{{ form.postcode.name }}"
-                       placeholder="Code Postal"
+                       placeholder="{{ country_config.postcode.label }}"
                        value="{{ form.postcode.value|default:'' }}"
                        required>
                 {% for error in form.postcode.errors %}<div class="text-danger text-end">{{ error }}</div>{% endfor %}
             </div>
         </div>
         <div class="fr-mb-2w col-auto">
-            <label class="text-info-custom text-grey-dark" for="input-project-address">Commune</label>
+            <label class="text-info-custom text-grey-dark" for="input-project-address">{{ country_config.commune.label }}</label>
             <select required
                     :style="cities && cities.length == 0 && postal ? 'background-color:#e9ecef;pointer-events:none;padding: 12px 10px; border-radius: 0.25rem;min-width: 170px;padding-right: 30px;' : 'padding: 12px 10px; border-radius: 0.25rem;min-width: 170px;padding-right: 30px;' "
                     x-ref="insee"
@@ -34,7 +34,7 @@
                 </template>
             </select>
             <template x-if="cities && cities.length == 0 && postal">
-                <span class="text-danger text-end">Aucune commune trouvée, vérifiez le code postal ?</span>
+                <span class="text-danger text-end">Aucune {{ country_config.commune.label|lower }} trouvée, vérifiez le {{ country_config.postcode.label|lower }} ?</span>
             </template>
         </div>
     </div>
