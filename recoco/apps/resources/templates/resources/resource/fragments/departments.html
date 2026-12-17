@@ -1,6 +1,6 @@
 <div class="resource-details__departments">
     <span>
-        Cette ressource est disponible dans les départements suivants :
+        Cette ressource est disponible dans ces {{ country_config.admin_unit_1.label|lower }}s :
     </span>
     <ul>
         {% for department in resource.admin_units_1.all %}
