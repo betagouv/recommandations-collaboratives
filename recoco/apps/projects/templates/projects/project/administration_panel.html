@@ -84,7 +84,7 @@
                                            class="fr-py-3w placeholder-grey form-control {% if project_form.postcode.errors %}is-invalid{% endif %}"
                                            id="input-project-address"
                                            name="{{ project_form.postcode.name }}"
-                                           placeholder="Code Postal"
+                                           placeholder="{{ country_config.postcode.label }}"
                                            required />
                                     {% for error in project_form.postcode.errors %}<div class="text-danger text-end">{{ error }}</div>{% endfor %}
                                 </div>
