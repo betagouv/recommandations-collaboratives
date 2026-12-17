@@ -1,4 +1,5 @@
 import * as L from 'leaflet';
+import Alpine from 'alpinejs';
 
 const COMMUNES_LYON = [
   '69381',
@@ -57,7 +58,10 @@ const API_GEO_GOUV = 'https://geo.api.gouv.fr';
 const API_CADASTRE = 'https://apicarto.ign.fr/api/cadastre';
 const API_ADRESSE = 'https://api-adresse.data.gouv.fr';
 
-const LAT_LNG_FRANCE = [46.5, 1.2]; // latitude and longitude of centroid of France
+function getMapCenter() {
+  const center = Alpine.store('djangoData').countryConfig?.map.center;
+  return [center?.lat, center?.long];
+}
 const IGN_BBOX = new L.LatLngBounds(
   new L.LatLng(-63.3725, -21.4756),
   new L.LatLng(51.3121, 55.9259)
@@ -157,6 +161,6 @@ export default {
   fetchParcelsIgn,
   fetchGeolocationByAddress,
   createPolygonFromBounds,
-  LAT_LNG_FRANCE,
+  getMapCenter,
   IGN_BBOX,
 };
