@@ -39,9 +39,9 @@
                                     </svg>
                                     &nbsp;
                                     <span class="text-secondary align-middle fw-bold d-inline-block">
-                                        {% if recommendation.departments.all.count > 0 %}
+                                        {% if recommendation.admin_units_1.all.count > 0 %}
                                             Limité à :
-                                            {% for department in recommendation.departments.all %}
+                                            {% for department in recommendation.admin_units_1.all %}
                                                 {{ department.name }}
                                                 {% if not forloop.last %},{% endif %}
                                             {% endfor %}

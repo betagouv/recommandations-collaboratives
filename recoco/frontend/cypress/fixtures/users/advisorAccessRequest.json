@@ -19,7 +19,7 @@
       "handled_by": 1,
       "site": 1,
       "user": 16,
-      "departments": ["1", "42"]
+      "admin_units_1": ["1", "42"]
     }
   },
   {

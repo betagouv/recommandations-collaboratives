@@ -59,7 +59,7 @@
                         <a href="{% url "addressbook-organization-details" organization.pk %}">{{ organization.name }}</a>
                     </td>
                     <td>
-                        {% for department in organization.departments.all %}
+                        {% for department in organization.admin_units_1.all %}
                             {{ department.name }} ({{ department.code }})
                             {% if not forloop.last %}/{% endif %}
                         {% empty %}

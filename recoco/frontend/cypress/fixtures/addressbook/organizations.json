@@ -4,7 +4,7 @@
     "pk": 1,
     "fields": {
       "name": "UrbanVitaliz",
-      "departments": ["42"]
+      "admin_units_1": ["42"]
     }
   },
   {
@@ -12,7 +12,7 @@
     "pk": 2,
     "fields": {
       "name": "Organisation de test",
-      "departments": ["42"]
+      "admin_units_1": ["42"]
     }
   }
 ]

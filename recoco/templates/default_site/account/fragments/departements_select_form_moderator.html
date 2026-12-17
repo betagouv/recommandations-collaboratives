@@ -37,15 +37,15 @@
                             <div x-data="MultiSelectRegionDepartment({ selected: selectedDepartments, objectsToSelect: objectsToSelect, displayRegions: true })">
                                 {% include "tools/contacts/multi_select.html" with placeholder="Cherchez et sélectionnez les départements à affecter" label="Cherchez et sélectionnez les départements à affecter" display_regions=True %}
                                 <template x-for="dept in selectedDepartments" :key="dept">
-                                    <input type="hidden" name="departments" :value="dept">
+                                    <input type="hidden" name="admin_units_1" :value="dept">
                                 </template>
                             </div>
                         </template>
                         <template x-if="!objectsToSelect || !objectsToSelect.length">
                             <div>Chargement des départements...</div>
                         </template>
-                        {% if form.departments.errors %}
-                            <div class="fr-error-text form-mandatory-element">{{ form.departments.errors.0 }}</div>
+                        {% if form.admin_units_1.errors %}
+                            <div class="fr-error-text form-mandatory-element">{{ form.admin_units_1.errors.0 }}</div>
                         {% endif %}
                     </div>
                 </div>

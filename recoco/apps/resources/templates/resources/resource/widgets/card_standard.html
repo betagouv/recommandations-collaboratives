@@ -37,9 +37,9 @@
             <span class="card-resource__footer--label fr-icon-calendar-line fr-icon--sm fr-btn--icon-left">Mise à jour le : {{ resource.updated_on|date:"d/m/Y" }}</span>
         </div>
         <div class="card-resource__departments">
-            {% if resource.departments.all %}
+            {% if resource.admin_units_1.all %}
                 <span class="card-resource__footer--label fr-icon-target-line fr-icon--sm fr-btn--icon-left">
-                    {% for dept in resource.departments.all %}
+                    {% for dept in resource.admin_units_1.all %}
                         {{ dept.pk }}{% if not forloop.last %}, {% endif %}
                     {% endfor %}
                 </span>

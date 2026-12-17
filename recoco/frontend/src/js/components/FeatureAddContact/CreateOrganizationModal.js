@@ -1,7 +1,7 @@
 import Alpine from 'alpinejs';
 import api, {
   searchOrganizationGroupsUrl,
-  departmentsUrl,
+  adminUnits1Url,
   organizationsUrl,
   organizationGroupsUrl,
   getOrganizationById,
@@ -22,7 +22,7 @@ Alpine.data('CreateOrganizationModal', (data = null) => {
     organization: {
       name: '',
       group: null,
-      departments: [],
+      admin_units_1: [],
     },
     formState: {
       isSubmitted: false,
@@ -43,7 +43,7 @@ Alpine.data('CreateOrganizationModal', (data = null) => {
         this.organization = {
           name: '',
           group: null,
-          departments: [],
+          admin_units_1: [],
         };
         this.isFormInEditMode = false;
       }
@@ -80,7 +80,7 @@ Alpine.data('CreateOrganizationModal', (data = null) => {
     },
     async showDepartments() {
       try {
-        const response = await api.get(departmentsUrl());
+        const response = await api.get(adminUnits1Url());
         this.departments = response.data;
       } catch (error) {
         throw new Error('Error while fetching departments ', error);
@@ -183,7 +183,7 @@ Alpine.data('CreateOrganizationModal', (data = null) => {
       }
     },
     handleDepartmentsSelection(departments) {
-      this.organization.departments = departments;
+      this.organization.admin_units_1 = departments;
     },
     initCreateOrganizationModalData($event) {
       this.organization = { ...$event.detail };
@@ -195,15 +195,15 @@ Alpine.data('CreateOrganizationModal', (data = null) => {
         this.isAnOrgaGroupSelected = true;
         this.userInput = this.organization.group.name;
       }
-      if (this.organization.departments) {
+      if (this.organization.admin_units_1) {
         // If departments are already selected, we map them to their codes
         // selectedDepartments init them in the multiselect component
-        // organization.departments is updated with the selected departments
+        // organization.admin_units_1 is updated with the selected departments
         // so that it can be sent to the backend in the good format
-        this.selectedDepartments = this.organization.departments.map(
+        this.selectedDepartments = this.organization.admin_units_1.map(
           (department) => department.code
         );
-        this.organization.departments = this.selectedDepartments;
+        this.organization.admin_units_1 = this.selectedDepartments;
       }
     },
   };
