@@ -56,7 +56,7 @@
                             <ul class="dropdown-menu" aria-labelledby="dropdownMenuLink">
                                 <li>
                                     <a class="dropdown-item"
-                                       href="{% url 'crm-user-set-advisor' crm_user.pk %}">Mettre à jour ses départements</a>
+                                       href="{% url 'crm-user-set-advisor' crm_user.pk %}">Mettre à jour ses {{ country_config.admin_unit_1.label|lower }}s</a>
                                 </li>
                                 <li>
                                     <a class="dropdown-item"
@@ -83,7 +83,7 @@
                 </div>
                 {% if crm_user_is_advisor %}
                     <div class="fr-mt-2v">
-                        <i>Départements de conseil :</i>
+                        <i>{{ country_config.admin_unit_1.label }}s de conseil :</i>
                         {% for dpt in crm_user.profile.admin_units_1.all %}
                             {{ dpt }} ({{ dpt.code }})
                             {% if not forloop.last %},{% endif %}

@@ -32,11 +32,11 @@
                 <!-- Name -->
                 <h1 class="user-crm__user-name fr-mb-0">{{ organization.name }}</h1>
                 <!-- Departments -->
-                <span class="user-crm__user-information fr-icon-target-line fr-icon--sm fr-mb-1v d-flex align-items-center text-nowrap">Départements :
+                <span class="user-crm__user-information fr-icon-target-line fr-icon--sm fr-mb-1v d-flex align-items-center text-nowrap">{{ country_config.admin_unit_1.label }}{{ org_departments|pluralize }} :
                     {% for department in org_departments|slice:":5" %}
                         {{ department.code }}{% if not forloop.last %},{% endif %}
                     {% empty %}
-                        aucun département
+                        {{ country_config.admin_unit_1.none_label|lower }}
                     {% endfor %}
                     {% if org_departments|length > 5 %}
                         <span class="crm-avatar crm-avatar--overflow fr-ml-1v"
