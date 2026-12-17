@@ -1,4 +1,4 @@
-import '../../../css/crm/projectList.scss';
+import '../../../css/crm/crmList.scss';
 import '../../../css/crm/organizationList.scss';
 
 import '../../components/DepartmentsSelector.js';

@@ -1,0 +1,17 @@
+{% comment %}
+
+    Button to display more filter in admin page
+
+    You can use $store.moreFilterBtn.isAllFilterVisible property,
+    and $store.moreFilterBtn.toggleAllFilterVisible() method.
+
+{% endcomment %}
+
+{% load django_vite %}
+{% block js %}
+    {% vite_asset 'js/store/moreFilterBtn.js' %}
+{% endblock js %}
+
+<button type="button" class="fr-btn fr-btn--sm fr-icon-filter-line fr-btn--icon-left fr-btn--secondary" :class="{'bg-grey-active':$store.moreFilterBtn.isAllFilterVisible}" @click="$store.moreFilterBtn.toggleAllFilterVisible()">
+    <span x-text="$store.moreFilterBtn.isAllFilterVisible ? 'Moins de filtres' : 'Plus de filtres'"></span>
+</button>

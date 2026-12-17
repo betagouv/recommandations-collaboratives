@@ -470,6 +470,39 @@ def test_project_list_search_filter_is_cumulative(request, api_client):
     assert len(response.data["results"]) == 1
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "ordering, expected_names",
+    [
+        ("created_on", ["oldest", "middle", "newest"]),
+        ("-created_on", ["newest", "middle", "oldest"]),
+        # not allowed or unknown fields are ignored: default ordering applies
+        ("name", ["newest", "middle", "oldest"]),
+        ("unknown_field", ["newest", "middle", "oldest"]),
+    ],
+)
+def test_project_list_ordering(request, api_client, ordering, expected_names):
+    site = get_current_site(request)
+    user = baker.make(auth_models.User, is_superuser=True)
+
+    # created out of order so that the test cannot pass by chance
+    for name, year in [("middle", 2022), ("newest", 2023), ("oldest", 2021)]:
+        baker.make(
+            models.Project,
+            name=name,
+            sites=[site],
+            created_on=timezone.make_aware(datetime(year, 1, 1)),
+        )
+
+    api_client.force_authenticate(user=user)
+
+    url = reverse("projects-list")
+    response = api_client.get(url, {"ordering": ordering})
+
+    assert response.status_code == 200
+    assert [p["name"] for p in response.data["results"]] == expected_names
+
+
 @pytest.fixture
 def project_deleted(request, make_project):
     """Create a project on the current site with status READY"""

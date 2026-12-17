@@ -215,6 +215,12 @@ Alpine.data(
         );
         this.updateMyDepartmentsActive();
       },
+      unselectDepartment(code) {
+        const department = this.regions
+          .flatMap((region) => region.departments)
+          .find((department) => department.code === code);
+        if (department?.active) this.handleDepartmentFilter(department);
+      },
       extractDepartmentFromSelectedRegions(regions) {
         const extractedDepartements = regions
           .flatMap((region) =>
