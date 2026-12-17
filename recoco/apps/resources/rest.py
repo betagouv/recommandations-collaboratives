@@ -3,6 +3,7 @@ from django.db.models.functions import Coalesce
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.filters import OrderingFilter
 from rest_framework.response import Response
 
 from recoco.rest_api.filters import WatsonSearchFilter
@@ -59,10 +60,12 @@ class ResourceViewSet(viewsets.ModelViewSet):
         IsResourceManagerOrReadOnly,
     ]
     pagination_class = StandardResultsSetPagination
+    ordering_fields = ["created_on", "nb_uses", "expires_on"]
     filter_backends = [
         WatsonSearchFilter,
         ResourceCategoryFilter,
         ResourceStatusFilter,
+        OrderingFilter,
     ]
 
     def get_queryset(self):

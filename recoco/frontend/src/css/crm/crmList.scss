@@ -7,17 +7,22 @@
     text-wrap: nowrap;
   }
 
-  .project-list-crm__filters, .realisation-list-crm__filters {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    &-section {
+  .project-list-crm,
+  .realisation-list-crm,
+  .resource-list-crm {
+    &__filters {
       display: flex;
-      line-height: 1rem;
+      flex-direction: column;
+      gap: 1rem;
+      &-section {
+        display: flex;
+        line-height: 1rem;
+      }
     }
   }
 
-  .user-list-crm__filters, .orga-list-crm__filters {
+  .user-list-crm__filters,
+  .orga-list-crm__filters {
     display: flex;
     gap: 1rem;
     &-section {
@@ -34,7 +39,6 @@
     line-height: 1.5rem;
     margin-right: 0.625rem;
   }
-
 
   .multi-select {
     &__container {
