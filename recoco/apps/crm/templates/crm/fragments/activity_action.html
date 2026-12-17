@@ -51,7 +51,7 @@
                                               {% if not forloop.last %}, {% endif %}
                                            {% endwith %}
                                        {% empty %}
-                                           sur la France entière,
+                                           sur la {{ country_config.name }} entière,
                                        {% endfor %}
                                         avec le commentaire : "{{ action.action_object.comment }}".
                                     {% elif action.verb != verbs.Project.SUBMITTED_BY and action.verb != verbs.Survey.UPDATED and action.verb != verbs.Survey.STARTED %}

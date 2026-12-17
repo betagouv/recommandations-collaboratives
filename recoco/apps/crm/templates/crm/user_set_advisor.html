@@ -30,7 +30,7 @@
                         </ul>
                     </p>
                     <p class="small">
-                        <strong>Attention, si vous ne sélectionnez {{ country_config.admin_unit_1.none_label|lower }}, cette personne aura accès à tous les dossiers du portail (“conseiller·e France entière”).</strong>
+                        <strong>Attention, si vous ne sélectionnez {{ country_config.admin_unit_1.none_label|lower }}, cette personne aura accès à tous les dossiers du portail (“conseiller·e {{ country_config.name }} entière”).</strong>
                     </p>
                 </p>
                 <form method="post" action="{% url 'crm-user-set-advisor' crm_user.pk %}">

@@ -80,7 +80,7 @@
                             {{ dpt.code }}
                             {% if not forloop.last %},{% endif %}
                         {% empty %}
-                            France entière
+                            {{ country_config.name }} entière
                         {% endfor %}
                     </span>
                 {% endif %}

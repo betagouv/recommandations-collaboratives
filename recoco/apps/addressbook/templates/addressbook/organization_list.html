@@ -63,7 +63,7 @@
                             {{ department.name }} ({{ department.code }})
                             {% if not forloop.last %}/{% endif %}
                         {% empty %}
-                            France
+                            {{ country_config.name }}
                         {% endfor %}
                     </td>
                 </tr>

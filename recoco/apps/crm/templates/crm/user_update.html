@@ -88,7 +88,7 @@
                             {{ dpt }} ({{ dpt.code }})
                             {% if not forloop.last %},{% endif %}
                         {% empty %}
-                            <strong>France entière</strong>
+                            <strong>{{ country_config.name }} entière</strong>
                         {% endfor %}
                     </div>
                 {% endif %}
