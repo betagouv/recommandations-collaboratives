@@ -32,6 +32,7 @@ document.addEventListener('alpine:init', () => {
       },
     },
     recipients: getDjangoData('djangoRecipients'),
+    countryConfig: getDjangoData('countryConfig'),
   });
 });
 
