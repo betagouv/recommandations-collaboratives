@@ -43,7 +43,7 @@
                      x-data="RegionDepartmentPreparer({ selectedDepartments: [] })">
                     <template x-if="objectsToSelect && objectsToSelect.length">
                         <div x-data="MultiSelectRegionDepartment({ selected: selectedDepartments, objectsToSelect: objectsToSelect, displayRegions: true })">
-                            {% include "tools/contacts/multi_select.html" with placeholder="Cherchez et sélectionnez vos départements pour avoir accès aux dossiers" label="Sélectionnez-le(s) ci-dessous : " display_regions=True %}
+                            {% include "tools/contacts/multi_select.html" with placeholder="Cherchez et sélectionnez vos "|add:country_config.admin_unit_1.label|add:"s pour avoir accès aux dossiers"|lower|capfirst label="Sélectionnez-le(s) ci-dessous : " display_regions=True %}
                             <template x-for="dept in selectedDepartments" :key="dept">
                                 <input type="hidden" name="admin_units_1" :value="dept">
                             </template>

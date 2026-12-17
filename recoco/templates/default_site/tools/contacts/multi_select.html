@@ -21,7 +21,7 @@
             {% if label == "none" %}
             {% else %}
                 <label class="modal-create-organization__label label-helptext-rework"
-                       for="select-list-input">{{ label|default:'Départements' }}</label>
+                       for="select-list-input">{% if label %}{{ label }}{% else %}{{ country_config.admin_unit_1.label }}s{% endif %}</label>
             {% endif %}
             {% if helptext %}<p class="fr-hint-text fr-mb-0">{{ helptext }}</p>{% endif %}
             <div class="d-flex justify-center mt-8">
@@ -72,7 +72,7 @@
                                                 </div>
                                             </template>
                                             <div x-show="selectedElms.length == 0" class="flex-grow-1">
-                                                <input placeholder="{{ placeholder|default:'Sélectionnez un ou plusieurs départements' }}"
+                                                <input placeholder="{% if placeholder %}{{ placeholder }}{% else %}Sélectionnez des {{ country_config.admin_unit_1.label|lower }}s{% endif %}"
                                                        class="bg-transparent p-1 px-2 appearance-none outline-none h-full w-100 text-gray-800"
                                                        x-bind:value="selectedElements()"
                                                        id="select-list-input">
@@ -193,11 +193,11 @@
 <template x-if="!objectsToSelect">
     <div class="bg-white">
         <div>
-            <label class="modal-create-organization__label" for="select-list-input">{{ label|default:'Départements' }}</label>
+            <label class="modal-create-organization__label" for="select-list-input">{% if label %}{{ label }}{% else %}{{ country_config.admin_unit_1.label }}s{% endif %}</label>
             {% if helptext %}<p class="fr-hint-text fr-mb-0">{{ helptext }}</p>{% endif %}
             <input type="text"
                    id="select-list-input"
-                   placeholder="{{ placeholder|default:'Sélectionnez un ou plusieurs départements' }}"
+                   placeholder="{% if placeholder %}{{ placeholder }}{% else %}Sélectionnez des {{ country_config.admin_unit_1.label|lower }}s{% endif %}"
                    class="bg-transparent p-1 px-2 appearance-none outline-none h-full w-100 text-gray-800">
         </div>
     </div>
