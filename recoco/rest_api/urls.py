@@ -1,7 +1,6 @@
 import importlib
 
 from django.urls import path
-from notifications import views as notifications_views
 from rest_framework import routers
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
@@ -172,7 +171,7 @@ api_urls = [
     ),
     path(
         "notifications/unread_list",
-        notifications_views.live_unread_notification_list,
+        home_rest.UserNotificationsUnreadList.as_view(),
         name="notifications-unread-list",
     ),
 ]

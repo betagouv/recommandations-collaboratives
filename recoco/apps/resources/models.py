@@ -222,7 +222,7 @@ class Resource(CloneMixin, models.Model):
         )
 
     @property
-    def expired(self):
+    def expired(self) -> bool:
         if self.expires_on:
             return self.expires_on < datetime.date.today()
         else:

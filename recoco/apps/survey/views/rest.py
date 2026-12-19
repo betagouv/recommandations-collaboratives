@@ -36,6 +36,7 @@ class SessionView(ListAPIView):
     permission_classes = [IsAuthenticated]
     filterset_class = SessionFilterSet
     pagination_class = LimitOffsetPagination
+    queryset = Session.objects.none()
 
     def get_queryset(self):
         # todo projects_not_deleted_by_default should not be necessary after #2122
@@ -49,6 +50,7 @@ class SessionAnswersView(ListAPIView):
     serializer_class = AnswerSerializer
     permission_classes = [IsAuthenticated]
     pagination_class = LimitOffsetPagination
+    queryset = Answer.objects.none()
 
     def get_queryset(self):
         # todo projects_not_deleted_by_default should not be necessary after #2122
@@ -70,6 +72,7 @@ class SurveyQuestionsView(ListAPIView):
     serializer_class = QuestionSerializer
     permission_classes = [IsAuthenticated]
     pagination_class = LimitOffsetPagination
+    queryset = Question.objects.none()
 
     def get_queryset(self):
         return (
