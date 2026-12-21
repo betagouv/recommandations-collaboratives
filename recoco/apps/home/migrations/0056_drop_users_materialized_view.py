@@ -2,12 +2,9 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-    """Drop the users materialized views before renaming its source M2M.
+    """Drop the users metrics views before renaming the relation they read.
 
-    geomatics.0009 already drops them before repointing the through
-    table's column; this IF EXISTS drop remains a harmless safety net.
-    Postgres refuses to alter a column they depend on, and 0058 rebuilds
-    them with the final field names.
+    Run `update_materialized_views` after migrating to rebuild them.
     """
 
     dependencies = [
