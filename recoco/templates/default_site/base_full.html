@@ -17,6 +17,9 @@
         {% if sentry_frontend_config %}
             {{ sentry_frontend_config|json_script:"sentryConfig" }}
         {% endif %}
+        {% if country_config %}
+            {{ country_config|json_script:"countryConfig" }}
+        {% endif %}
         {% vite_asset 'js/main.js' %}
         {% cache 3600 crisp request.site %}
         {% include "crisp.html" %}

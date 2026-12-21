@@ -46,12 +46,12 @@
                                     {% elif action.verb == verbs.User.ADVISOR_REQUEST %}
                                         {% for department in action.action_object.admin_units_1.all %}
                                            {% with count=action.action_object.admin_units_1.count %}
-                                              {% if forloop.first %}sur le{{ count|pluralize }} département{{ count|pluralize }}{% endif %}
+                                              {% if forloop.first %}sur le{{ count|pluralize }} {{ country_config.admin_unit_1.label|lower }}{{ count|pluralize }}{% endif %}
                                               {{ department.name }} ({{ department.code }})
                                               {% if not forloop.last %}, {% endif %}
                                            {% endwith %}
                                        {% empty %}
-                                           sur la France entière,
+                                           sur la {{ country_config.name }} entière,
                                        {% endfor %}
                                         avec le commentaire : "{{ action.action_object.comment }}".
                                     {% elif action.verb != verbs.Project.SUBMITTED_BY and action.verb != verbs.Survey.UPDATED and action.verb != verbs.Survey.STARTED %}

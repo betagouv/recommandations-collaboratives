@@ -17,12 +17,12 @@
             </div>
             <div class="fr-m-3w">
                 <p class="fw-bolder">
-                    Quels sont les départements que conseille {{ crm_user.get_full_name }} (<i>{{ crm_user.username }}</i>) ?
+                    Quels sont les {{ country_config.admin_unit_1.label|lower }}s que conseille {{ crm_user.get_full_name }} (<i>{{ crm_user.username }}</i>) ?
                     <p class="small">
-                        En assignant ces départements, cette personne pourra :
+                        En assignant ces {{ country_config.admin_unit_1.label|lower }}s, cette personne pourra :
                         <ul class="small">
                             <li>
-                                <strong>lister et naviguer</strong> dans les dossiers des départements sélectionnés ;
+                                <strong>lister et naviguer</strong> dans les dossiers de ces {{ country_config.admin_unit_1.label|lower }}s ;
                             </li>
                             <li>
                                 <strong>se positionner</strong> en tant que conseiller·e.
@@ -30,15 +30,15 @@
                         </ul>
                     </p>
                     <p class="small">
-                        <strong>Attention, si vous ne sélectionnez aucun département, cette personne aura accès à tous les dossiers du portail (“conseiller·e France entière”).</strong>
+                        <strong>Attention, si vous ne sélectionnez {{ country_config.admin_unit_1.none_label|lower }}, cette personne aura accès à tous les dossiers du portail (“conseiller·e {{ country_config.name }} entière”).</strong>
                     </p>
                 </p>
                 <form method="post" action="{% url 'crm-user-set-advisor' crm_user.pk %}">
                     {% csrf_token %}
                     <div class="w-50 d-flex flex-column select-custom fr-mb-3w">
                         {{ form.admin_units_1.errors }}
-                        {% include "tools/searchable_list.html" with list=form.admin_units_1 label=form.admin_units_1.label search_list_id=form.admin_units_1.id_for_label search_options="['name']" item_label="département" %}
-                        <button class="fr-m-2v btn btn-primary">Assigner ces départements</button>
+                        {% include "tools/searchable_list.html" with list=form.admin_units_1 label=form.admin_units_1.label search_list_id=form.admin_units_1.id_for_label search_options="['name']" item_label=country_config.admin_unit_1.label|lower %}
+                        <button class="fr-m-2v btn btn-primary">Assigner ces {{ country_config.admin_unit_1.label|lower }}s</button>
                         <a class="fr-m-2v" href="{% url 'crm-user-update' crm_user.pk %}">Annuler et revenir à l'édition du profil</a>
                     </div>
                 </form>

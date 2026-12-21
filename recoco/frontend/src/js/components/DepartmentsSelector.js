@@ -21,8 +21,12 @@ Alpine.data(
       myDepartmentsActive: false,
       userDepartments: userDepartments || [],
       regions: listZone,
-      label: 'Sélectionner les départements',
+      label: '',
+      get adminUnit1() {
+        return this.$store.djangoData.countryConfig?.admin_unit_1;
+      },
       async init() {
+        this.label = `Sélectionner les ${this.adminUnit1?.label.toLowerCase()}s`;
         try {
           if (!listZone && filterByRegions) {
             this.regions = (await api.get(adminUnits0Url())).data.map((region) => {
@@ -256,22 +260,22 @@ Alpine.data(
       handleSelectorPlaceholder(checkedDepartments = []) {
         if (checkedDepartments) {
           if (checkedDepartments.length === 0) {
-            this.label = 'Aucun département sélectionné';
+            this.label = `${this.adminUnit1?.none_label}`;
           } else if (checkedDepartments.length === 1) {
             const departmentName = this.allDepartments.find(x => x.code === checkedDepartments[0])?.name;
             this.label = departmentName
               ? `${checkedDepartments[0]} - ${departmentName}`
               : checkedDepartments[0];
           } else if (checkedDepartments.length === this.allDepartments.length) {
-            this.label = 'Tous les départements';
+            this.label = this.adminUnit1?.all_label;
           } else if (checkedDepartments.length > 1) {
-            this.label = `${checkedDepartments.length} départements sélectionnés`;
+            this.label = `${checkedDepartments.length} ${this.adminUnit1?.label.toLowerCase()}s`;
           } else {
-            this.label = `Mes départements`;
+            this.label = this.adminUnit1?.mine_label;
           }
         }
         else {
-          this.label = 'Tous les départements';
+          this.label = this.adminUnit1?.all_label;
         }
         this.$dispatch('displayed-label', this.label);
       },

@@ -29,7 +29,7 @@
              class="fr-p-0">{% include "tools/breadcrumb.html" with margin_bottom_only=True %}</div>
         <div class="d-flex justify-content-between align-items-center fr-mb-2w">
             <h1 class=" align-items-center fr-mb-2w">
-                {{ resources_count }} ressource{{ resources_count|pluralize }} {% if query or categories or limit_areas %}<span class="fw-400">trouvée{{ resources_count|pluralize }} pour {% if query %}"<em>{{ query }}</em>"{% if categories or limit_areas %},{% endif %}{% endif %}{% if categories %} {% if categories|length == 1 %}la catégorie{% else %}les catégories{% endif%} <em>{{ categories|join:', ' }}</em> {% if limit_areas %}et {% endif %}{% endif %}{% if limit_areas %}{% if limit_areas|length == 1 %}le département {{ limit_areas }}{% else %}{{ limit_areas|length }} départements{% endif %}{% endif %}.</span>{% endif %}
+                {{ resources_count }} ressource{{ resources_count|pluralize }} {% if query or categories or limit_areas %}<span class="fw-400">trouvée{{ resources_count|pluralize }} pour {% if query %}"<em>{{ query }}</em>"{% if categories or limit_areas %},{% endif %}{% endif %}{% if categories %} {% if categories|length == 1 %}la catégorie{% else %}les catégories{% endif%} <em>{{ categories|join:', ' }}</em> {% if limit_areas %}et {% endif %}{% endif %}{% if limit_areas %}{% if limit_areas|length == 1 %}le {{ country_config.admin_unit_1.label|lower }} {{ limit_areas }}{% else %}{{ limit_areas|length }} {{ country_config.admin_unit_1.label|lower }}s{% endif %}{% endif %}.</span>{% endif %}
             </h1>
             {% if "manage_resources" in user_site_perms %}
                 <a class="fr-btn fr-btn--sm fr-btn--primary fr-mr-1w"
@@ -64,7 +64,7 @@
                         <template x-for="code in selectedCodes" :key="code">
                             <input type="hidden" name="limit_area" :value="code">
                         </template>
-                        {% include "projects/project/fragments/departments_selector/departments_selector.html" with label="Sélectionnez des départements" filter_by_regions=True select_all=select_all_departments selected_departments=limit_areas user_departments=user_departments_codes label_filter="Départements :" extra_classes="inline-chevron" %}
+                        {% with admin_unit_1_plural=country_config.admin_unit_1.label|add:"s" admin_unit_1_plural_lower=country_config.admin_unit_1.label|lower|add:"s" %}{% include "projects/project/fragments/departments_selector/departments_selector.html" with label="Sélectionnez des "|add:admin_unit_1_plural_lower filter_by_regions=True select_all=select_all_departments selected_departments=limit_areas user_departments=user_departments_codes label_filter=admin_unit_1_plural|add:" :" extra_classes="inline-chevron" %}{% endwith %}
                     </div>
                 </div>
             </div>

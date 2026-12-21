@@ -218,7 +218,7 @@
                             <label class="fr-label text-modal-main-msg" for="id_admin_units_1">Territoire</label>
                             <template x-if="objectsToSelect && objectsToSelect.length">
                                 <div x-data="MultiSelectRegionDepartment({ selected: selectedDepartments, objectsToSelect: objectsToSelect, displayRegions: true })">
-                                    {% include "tools/contacts/multi_select.html" with name="admin_units_1" id="id_admin_units_1" placeholder="Cherchez et sélectionnez vos départements et régions" label="none" display_regions=True skip_hidden_input=True %}
+                                    {% include "tools/contacts/multi_select.html" with name="admin_units_1" id="id_admin_units_1" placeholder="Cherchez et sélectionnez vos "|add:country_config.admin_unit_1.label|add:"s et "|add:country_config.admin_unit_0.label|add:"s"|lower|capfirst label="none" display_regions=True skip_hidden_input=True %}
                                     <template x-for="dept in selectedDepartments" :key="dept">
                                         <input type="hidden" name="admin_units_1" :value="dept">
                                     </template>

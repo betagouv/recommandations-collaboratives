@@ -9,7 +9,7 @@
             <span>{{ project.location }}</span>
             <span>
                 {{ project.commune.name }} {{ project.commune.postal }}
-                {% if project.commune.insee %}(INSEE: {{ project.commune.insee }}){% endif %}
+                {% if project.commune.insee %}({{ country_config.commune.code_label }}: {{ project.commune.insee }}){% endif %}
             </span>
         </p>
     </div>

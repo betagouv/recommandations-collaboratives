@@ -47,7 +47,7 @@
                 <!-- Commune -->
                 <span class="project-crm__project-information fr-icon-target-line fr-icon--sm fr-mb-1v">{{ project.commune.name }}</span>
                 <!-- Region -->
-                <span class="project-crm__project-information fr-icon-target-line fr-icon--sm fr-mb-1v">Région {{ project.commune.admin_unit_1.admin_unit_0 }}</span>
+                <span class="project-crm__project-information fr-icon-target-line fr-icon--sm fr-mb-1v">{{ country_config.admin_unit_0.label }} {{ project.commune.admin_unit_1.admin_unit_0 }}</span>
                 <!-- Updated at -->
                 <span class="project-crm__project-information fr-icon-calendar-line fr-icon--sm fr-mb-1v">Mis à jour le {{ project.updated_on|date:"j F Y" }}</span>
                 <!-- Created at -->

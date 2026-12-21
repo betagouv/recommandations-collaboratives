@@ -48,7 +48,7 @@
                         <template x-for="code in (allSelected ? [] : selectedCodes)" :key="code">
                             <input type="hidden" name="admin_units_1" :value="code">
                         </template>
-                        {% include "projects/project/fragments/departments_selector/departments_selector.html" with label="Tous les départements" filter_by_regions=True select_all=False selected_departments=selected_departments label_filter="Départements :" extra_classes="inline-chevron" %}
+                        {% include "projects/project/fragments/departments_selector/departments_selector.html" with label=country_config.admin_unit_1.all_label filter_by_regions=True select_all=False selected_departments=selected_departments label_filter=country_config.admin_unit_1.label|add:"s :" extra_classes="inline-chevron" %}
                     </div>
                     <a href="{% url 'crm-organization-list' %}"
                        class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-refresh-line fr-btn--icon-left text-nowrap"
@@ -96,7 +96,7 @@
                         <thead class="project-table__thead">
                             <tr>
                                 <th scope="col">Organisation</th>
-                                <th scope="col">Départements</th>
+                                <th scope="col">{{ country_config.admin_unit_1.label }}s</th>
                                 <th scope="col">
                                     Membres
                                     {% include "crm/fragments/th_info.html" with text="Nombre de membres inscrits sur le site rattachés à l'organisation" %}

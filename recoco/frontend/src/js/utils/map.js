@@ -67,12 +67,12 @@ async function getDefaultLatLngForMap(project) {
     ? project.location_x
     : project.commune.longitude
       ? project.commune.longitude
-      : geolocUtils.LAT_LNG_FRANCE[1];
+      : geolocUtils.getMapCenter()[1];
   const latitude = project.location_y
     ? project.location_y
     : project.commune.latitude
       ? project.commune.latitude
-      : geolocUtils.LAT_LNG_FRANCE[0];
+      : geolocUtils.getMapCenter()[0];
 
   return [latitude, longitude];
 }
