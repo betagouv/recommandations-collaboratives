@@ -1,40 +1,8 @@
-# Geomatics i18n
+# Adds an `id` to Region and Department; the next migration makes it the primary key.
 #
-# Adds a surrogate `id` to Region/Department: an ordinary, identity-backed
-# bigint column, not yet the primary key.
-#
-# This has to be its own, ordinary migration - not folded into the next
-# one's SeparateDatabaseAndState - specifically so that migration's
-# RunPython can reference `id` through the ORM (apps.get_model(...)). A
-# RunPython inside SeparateDatabaseAndState only ever sees the project
-# state as of *before* that migration (state_operations are tracked
-# separately from database_operations), so if `id` were introduced in the
-# same migration that repoints every dependent FK onto it, the ORM
-# wouldn't know the field exists yet even though the column is really
-# there - Django would raise FieldError. Applying this one first makes
-# `id` part of the tracked state that the next migration's RunPython
-# builds on.
-#
-# The column is created via raw SQL rather than a plain `AddField`, and
-# described to Django as a `BigIntegerField` rather than a `BigAutoField`:
-# Django's schema editor emits "PRIMARY KEY" for *any* AutoField column it
-# adds, regardless of the `primary_key` kwarg passed to it (AutoField's own
-# check() asserts "AutoFields must set primary_key=True", and add_field
-# honors that unconditionally - confirmed via `sqlmigrate`, which showed
-# `ADD COLUMN "id" bigint NOT NULL PRIMARY KEY ...` even with
-# `primary_key=False` explicitly set). A *non-pk* auto-incrementing column
-# therefore can't be created as an AutoField at all; it becomes a real
-# `BigAutoField(primary_key=True)` in the next migration, once every
-# dependent has moved off `code`.
-#
-# Uniqueness is backed by a plain `CREATE UNIQUE INDEX`, not an inline
-# `UNIQUE` column constraint: only a plain index (not one already owned by
-# a constraint) can later be adopted by "PRIMARY KEY USING INDEX" in the
-# next migration without a full rebuild - and, importantly, without
-# disturbing the FK constraints that repoint onto `id` in between (an
-# index promoted this way keeps its identity, so a live dependent FK
-# survives the promotion untouched; a named UNIQUE constraint would have
-# to be dropped and re-added, which a dependent FK blocks).
+# - Separate migration: the next one needs `id` in its historical models.
+# - Raw SQL: Django always creates an AutoField column as PRIMARY KEY.
+# - Unique index, not a constraint: PRIMARY KEY USING INDEX needs a plain index.
 from django.db import migrations, models
 
 

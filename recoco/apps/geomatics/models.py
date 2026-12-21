@@ -33,7 +33,7 @@ class Region(models.Model):
         related_name="regions",
     )
 
-    code = models.CharField(max_length=2)
+    code = models.CharField(max_length=5)
     name = models.CharField(max_length=64)
 
     class Meta:
@@ -59,7 +59,7 @@ class Department(models.Model):
         "Region", on_delete=models.CASCADE, related_name="departments"
     )
 
-    code = models.CharField(max_length=3)
+    code = models.CharField(max_length=5)
     name = models.CharField(max_length=64)
 
     class Meta:
