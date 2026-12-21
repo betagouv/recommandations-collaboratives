@@ -144,6 +144,18 @@ def test_project_list_available_for_staff(request, client):
 
 
 @pytest.mark.django_db
+def test_project_list_regions_only_list_current_site_country(client, units_01):
+    url = reverse("projects-project-list")
+    with login(client, groups=["example_com_staff"]) as user:
+        user.profile.admin_units_1.set(units_01)
+        response = client.get(url)
+
+    assert [region["name"] for region in response.context["regions"]] == [
+        "Auvergne-Rhône-Alpes"
+    ]
+
+
+@pytest.mark.django_db
 def test_project_list_excludes_project_not_in_switchtender_departments(
     request, client, make_project
 ):
@@ -1413,6 +1425,28 @@ def test_project_list_excludes_non_site_projects_for_user(make_project):
     result = list(models.Project.on_site.for_user(user))
 
     assert result == [project]
+
+
+@pytest.mark.django_db
+def test_regional_advisor_scope_uses_units_of_site_country(make_project, site_country):
+    current_site = sites.Site.objects.get_current()
+    belgium = baker.make(geomatics.Country, code="BE")
+    fr_dept = baker.make(
+        geomatics.AdministrativeUnit1, admin_unit_0__country=site_country, code="01"
+    )
+    be_dept = baker.make(
+        geomatics.AdministrativeUnit1, admin_unit_0__country=belgium, code="01"
+    )
+    fr_project = make_project(site=current_site, commune__admin_unit_1=fr_dept)
+    make_project(site=current_site, commune__admin_unit_1=be_dept)
+
+    user = Recipe(auth.User).make()
+    get_group_for_site("advisor", site=current_site).user_set.add(user)
+    user.profile.admin_units_1.add(fr_dept)
+
+    result = list(models.Project.on_site.for_user(user))
+
+    assert result == [fr_project]
 
 
 @pytest.mark.django_db

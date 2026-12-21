@@ -315,7 +315,7 @@ class NewProjectSerializer(ProjectSerializer):
         postcode = data["postcode"]
 
         # an insee code can have several postcodes, each its own commune
-        commune = Commune.objects.filter(insee=insee, postal=postcode).first()
+        commune = Commune.on_site.filter(insee=insee, postal=postcode).first()
         if commune is None:
             raise serializers.ValidationError(
                 {

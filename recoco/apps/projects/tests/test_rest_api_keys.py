@@ -292,9 +292,16 @@ def test_site_admin_cannot_create_project(api_client, admin_user):
 
 
 @pytest.mark.django_db
-def test_bot_creates_a_validated_project(bot_client, service_account, current_site):
+def test_bot_creates_a_validated_project(
+    bot_client, service_account, current_site, site_country
+):
     assign_perm("sites.create_projects", service_account, current_site)
-    commune = baker.make(geomatics_models.Commune, insee="62000", postal="62000")
+    commune = baker.make(
+        geomatics_models.Commune,
+        insee="62000",
+        postal="62000",
+        admin_unit_1__admin_unit_0__country=site_country,
+    )
     owner = baker.make(auth_models.User, email="owner@example.com")
     owner.profile.sites.add(current_site)
 
@@ -327,9 +334,16 @@ def test_bot_creates_a_validated_project(bot_client, service_account, current_si
 
 
 @pytest.mark.django_db
-def test_project_status_can_be_given(bot_client, service_account, current_site):
+def test_project_status_can_be_given(
+    bot_client, service_account, current_site, site_country
+):
     assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000", postal="62000")
+    baker.make(
+        geomatics_models.Commune,
+        insee="62000",
+        postal="62000",
+        admin_unit_1__admin_unit_0__country=site_country,
+    )
     owner = baker.make(auth_models.User, email="owner@example.com")
     owner.profile.sites.add(current_site)
 
@@ -344,9 +358,16 @@ def test_project_status_can_be_given(bot_client, service_account, current_site):
 
 
 @pytest.mark.django_db
-def test_coordinates_can_be_given(bot_client, service_account, current_site):
+def test_coordinates_can_be_given(
+    bot_client, service_account, current_site, site_country
+):
     assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000", postal="62000")
+    baker.make(
+        geomatics_models.Commune,
+        insee="62000",
+        postal="62000",
+        admin_unit_1__admin_unit_0__country=site_country,
+    )
     owner = baker.make(auth_models.User, email="owner@example.com")
     owner.profile.sites.add(current_site)
 
@@ -362,10 +383,15 @@ def test_coordinates_can_be_given(bot_client, service_account, current_site):
 
 @pytest.mark.django_db
 def test_latitude_without_longitude_is_rejected(
-    bot_client, service_account, current_site
+    bot_client, service_account, current_site, site_country
 ):
     assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000", postal="62000")
+    baker.make(
+        geomatics_models.Commune,
+        insee="62000",
+        postal="62000",
+        admin_unit_1__admin_unit_0__country=site_country,
+    )
     owner = baker.make(auth_models.User, email="owner@example.com")
     owner.profile.sites.add(current_site)
 
@@ -379,10 +405,15 @@ def test_latitude_without_longitude_is_rejected(
 
 @pytest.mark.django_db
 def test_postcode_of_another_commune_is_rejected(
-    bot_client, service_account, current_site
+    bot_client, service_account, current_site, site_country
 ):
     assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000", postal="62000")
+    baker.make(
+        geomatics_models.Commune,
+        insee="62000",
+        postal="62000",
+        admin_unit_1__admin_unit_0__country=site_country,
+    )
     owner = baker.make(auth_models.User, email="owner@example.com")
     owner.profile.sites.add(current_site)
 
@@ -396,9 +427,16 @@ def test_postcode_of_another_commune_is_rejected(
 
 
 @pytest.mark.django_db
-def test_draft_status_is_rejected(bot_client, service_account, current_site):
+def test_draft_status_is_rejected(
+    bot_client, service_account, current_site, site_country
+):
     assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000", postal="62000")
+    baker.make(
+        geomatics_models.Commune,
+        insee="62000",
+        postal="62000",
+        admin_unit_1__admin_unit_0__country=site_country,
+    )
 
     response = bot_client.post(
         reverse("projects-list"), data=project_data(status="DRAFT")
@@ -410,7 +448,9 @@ def test_draft_status_is_rejected(bot_client, service_account, current_site):
 
 
 @pytest.mark.django_db
-def test_unknown_insee_code_is_rejected(bot_client, service_account, current_site):
+def test_unknown_insee_code_is_rejected(
+    bot_client, service_account, current_site, site_country
+):
     assign_perm("sites.create_projects", service_account, current_site)
     owner = baker.make(auth_models.User, email="owner@example.com")
     owner.profile.sites.add(current_site)
@@ -425,9 +465,16 @@ def test_unknown_insee_code_is_rejected(bot_client, service_account, current_sit
 
 
 @pytest.mark.django_db
-def test_unknown_owner_email_is_rejected(bot_client, service_account, current_site):
+def test_unknown_owner_email_is_rejected(
+    bot_client, service_account, current_site, site_country
+):
     assign_perm("sites.create_projects", service_account, current_site)
-    baker.make(geomatics_models.Commune, insee="62000", postal="62000")
+    baker.make(
+        geomatics_models.Commune,
+        insee="62000",
+        postal="62000",
+        admin_unit_1__admin_unit_0__country=site_country,
+    )
 
     response = bot_client.post(reverse("projects-list"), data=project_data())
 

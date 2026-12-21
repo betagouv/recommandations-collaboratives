@@ -29,14 +29,19 @@ class OrganizationFilter(django_filters.FilterSet):
 
     admin_units_1 = django_filters.ModelMultipleChoiceFilter(
         label="Départements concernés",
-        field_name="admin_units_1__code",
+        method="admin_units_1_filter",
         to_field_name="code",
-        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
+        queryset=lambda request: geomatics_models.AdministrativeUnit1.on_site.all(),
     )
 
     class Meta:
         model = addressbook_models.Organization
         fields = ["name", "admin_units_1"]
+
+    def admin_units_1_filter(self, queryset, name, value):
+        if not value:
+            return queryset
+        return queryset.filter(admin_units_1__in=value).distinct()
 
 
 class UserFilter(django_filters.FilterSet):
@@ -65,9 +70,9 @@ class UserFilter(django_filters.FilterSet):
 
     admin_units_1 = django_filters.ModelMultipleChoiceFilter(
         label="Départements conseillés",
-        field_name="profile__admin_units_1__code",
+        method="admin_units_1_filter",
         to_field_name="code",
-        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
+        queryset=lambda request: geomatics_models.AdministrativeUnit1.on_site.all(),
     )
 
     inactive = django_filters.BooleanFilter(
@@ -101,6 +106,11 @@ class UserFilter(django_filters.FilterSet):
         if name != "inactive" or not value:
             return queryset
         return queryset.filter(is_active=False)
+
+    def admin_units_1_filter(self, queryset, name, value):
+        if not value:
+            return queryset
+        return queryset.filter(profile__admin_units_1__in=value).distinct()
 
     def role_filter(self, queryset, name, value):
         """Filter user having the provided role or all if role is unknown"""

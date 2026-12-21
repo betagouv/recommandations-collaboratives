@@ -3,6 +3,10 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from recoco.apps.geomatics.forms import (
+    AdministrativeUnit1CodesField,
+    AdministrativeUnits1ModelFormMixin,
+)
 from recoco.utils import has_perm_or_403
 
 from . import models
@@ -12,8 +16,12 @@ from . import models
 ########################################################################################
 
 
-class OrganizationForm(forms.ModelForm):
+class OrganizationForm(AdministrativeUnits1ModelFormMixin, forms.ModelForm):
     """Form for creating an Organization"""
+
+    admin_units_1 = AdministrativeUnit1CodesField(
+        required=False, label="Départements concernés"
+    )
 
     class Meta:
         model = models.Organization

@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from .forms import in_site_country
 from .models import AdministrativeUnit0, AdministrativeUnit1, Commune
 
 
@@ -15,6 +16,21 @@ class AdministrativeUnit1Serializer(serializers.ModelSerializer):
         fields = ["name", "code", "admin_unit_0"]
 
     admin_unit_0 = AdministrativeUnit0NestedSerializer(read_only=True)
+
+
+class AdministrativeUnit1CodesField(serializers.ManyRelatedField):
+    """Reads and writes codes of the current site's country"""
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            child_relation=serializers.SlugRelatedField(
+                slug_field="code", queryset=AdministrativeUnit1.on_site
+            ),
+            **kwargs,
+        )
+
+    def get_attribute(self, instance):
+        return in_site_country(instance.admin_units_1)
 
 
 class AdministrativeUnit1NestedSerializer(serializers.ModelSerializer):
