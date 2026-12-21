@@ -476,9 +476,9 @@ def make_digest_for_new_site(notification, user):
             "commune": {
                 "postal": project.commune.postal,
                 "name": project.commune.name,
-                "department": {
-                    "code": project.commune.department.code,
-                    "name": project.commune.department.name,
+                "admin_unit_1": {
+                    "code": project.commune.admin_unit_1.code,
+                    "name": project.commune.admin_unit_1.name,
                 },
             },
         },

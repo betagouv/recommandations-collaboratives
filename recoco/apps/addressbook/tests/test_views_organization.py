@@ -188,7 +188,7 @@ def test_organization_update_and_redirect(current_site, client):
     url = reverse("addressbook-organization-update", args=[organization.id])
 
     with login(client, groups=["example_com_staff"]):
-        data = {"name": "new name", "departments": []}
+        data = {"name": "new name", "admin_units_1": []}
         response = client.post(url, data=data)
 
     updated_organization = Organization.on_site.get(id=organization.id)

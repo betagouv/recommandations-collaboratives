@@ -290,11 +290,11 @@ def test_task_suggestion_available_with_localized_reco(request, client):
     current_site = get_current_site(request)
 
     commune = Recipe(geomatics.Commune).make()
-    dept = Recipe(geomatics.Department).make()
+    dept = Recipe(geomatics.AdministrativeUnit1).make()
     Recipe(
         models.TaskRecommendation,
         condition="",
-        departments=[
+        admin_units_1=[
             dept,
         ],
     ).make()

@@ -50,7 +50,9 @@ class OrganizationViewSet(ModelViewSet):
     search_min_rank = 0.05
 
     def get_queryset(self):
-        return Organization.on_site.all().prefetch_related("departments__region")
+        return Organization.on_site.all().prefetch_related(
+            "admin_units_1__admin_unit_0"
+        )
 
     def get_serializer_class(self):
         match self.action:
@@ -88,18 +90,18 @@ class OrgaStartswithFilterBackend(BaseFilterBackend):
         )
 
 
-class ByDepartmentFilterBackend(BaseFilterBackend):
+class AdministrativeUnit1FilterBackend(BaseFilterBackend):
     def filter_queryset(self, request, queryset, view):
-        departments = request.query_params.getlist("departments")
-        if not departments:
+        admin_units_1 = request.query_params.getlist("admin_units_1")
+        if not admin_units_1:
             return queryset
-        return queryset.filter(organization__departments__code__in=departments)
+        return queryset.filter(organization__admin_units_1__code__in=admin_units_1)
 
 
 class ContactViewSet(ModelViewSet):
     filter_backends = [
         OrgaStartswithFilterBackend,
-        ByDepartmentFilterBackend,
+        AdministrativeUnit1FilterBackend,
         StrictWordTrigramSimilaritySearchFilter,
     ]
     permission_classes = [AddressbookPermissionOrRetrieveOnly]

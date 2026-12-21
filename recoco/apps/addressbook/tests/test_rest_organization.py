@@ -5,7 +5,7 @@ from model_bakery import baker
 
 from recoco.utils import login
 
-from ...geomatics.models import Department
+from ...geomatics.models import AdministrativeUnit1
 from ..models import Contact, Organization, OrganizationGroup
 
 
@@ -89,33 +89,33 @@ def test_logged_in_user_can_read_organization_but_not_update(
 @pytest.mark.django_db
 def test_create(api_client, staff_user):
     group = baker.make(OrganizationGroup)
-    baker.make(Department, code="01")
-    baker.make(Department, code="32")
+    baker.make(AdministrativeUnit1, code="01")
+    baker.make(AdministrativeUnit1, code="32")
     url = reverse("api-addressbook-organization-list")
 
     api_client.force_authenticate(staff_user)
     response = api_client.post(
-        url, {"group_id": group.id, "name": "orga_name", "departments": ["01", "32"]}
+        url, {"group_id": group.id, "name": "orga_name", "admin_units_1": ["01", "32"]}
     )
     assert response.data["group_id"] == group.id
-    assert set(response.data["departments"]) == {"01", "32"}
+    assert set(response.data["admin_units_1"]) == {"01", "32"}
     assert response.data["name"] == "orga_name"
 
 
 @pytest.mark.django_db
 def test_update(api_client, staff_user, current_site):
     group = baker.make(OrganizationGroup)
-    baker.make(Department, code="01")
-    baker.make(Department, code="32")
+    baker.make(AdministrativeUnit1, code="01")
+    baker.make(AdministrativeUnit1, code="32")
     orga = baker.make(Organization, sites=[current_site])
     url = reverse("api-addressbook-organization-detail", args=[orga.id])
 
     api_client.force_authenticate(staff_user)
     response = api_client.patch(
-        url, {"group_id": group.id, "name": "orga_name", "departments": ["01", "32"]}
+        url, {"group_id": group.id, "name": "orga_name", "admin_units_1": ["01", "32"]}
     )
     assert response.data["group_id"] == group.id
-    assert set(response.data["departments"]) == {"01", "32"}
+    assert set(response.data["admin_units_1"]) == {"01", "32"}
     assert response.data["name"] == "orga_name"
 
 

@@ -6,7 +6,7 @@ from taggit.serializers import TagListSerializerField, TaggitSerializer
 from recoco.rest_api.serializers import BaseSerializerMixin
 
 from ..addressbook.models import Contact
-from ..geomatics.models import Department
+from ..geomatics.models import AdministrativeUnit1
 from .models import Category, Resource, ResourceAddon
 
 
@@ -46,7 +46,7 @@ class ResourceSerializer(
             "has_dsresource",
             "category",
             "support_orga",
-            "departments",
+            "admin_units_1",
             "created_by",
             "expires_on",
             "nb_uses",
@@ -64,10 +64,10 @@ class ResourceSerializer(
     has_dsresource = serializers.BooleanField(read_only=True, default=False)
     # SlugRelatedField(slug_field="code") rather than PrimaryKeyRelatedField:
     # keeps the API accepting/returning department codes (e.g. "01") instead
-    # of the internal surrogate id, unaffected by Department.code no longer
+    # of the internal surrogate id, unaffected by AdministrativeUnit1.code no longer
     # being the primary key (caused by the geomatics i18n migration).
-    departments = serializers.SlugRelatedField(
-        slug_field="code", queryset=Department.objects.all(), many=True
+    admin_units_1 = serializers.SlugRelatedField(
+        slug_field="code", queryset=AdministrativeUnit1.objects.all(), many=True
     )
     nb_uses = serializers.IntegerField(required=False)
 
