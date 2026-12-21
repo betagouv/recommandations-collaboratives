@@ -1,7 +1,6 @@
 # Generated for geomatics i18n roadmap - phase 1
 #
 # Seeds the "France" Country and backfills it onto every existing Region.
-# See GEOMATIC_I18N.md for the full roadmap this belongs to.
 
 from django.db import migrations
 
