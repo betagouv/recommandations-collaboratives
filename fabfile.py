@@ -35,7 +35,7 @@ def setup(cnx, site=None):
         return
     cnx.run(
         f"mkdir -p recoco-{site}/dist"
-        f"&& virtualenv recoco-{site}/.venv"
+        f"&& python3.11 -m venv recoco-{site}/.venv"
         f"&& recoco-{site}/.venv/bin/pip install uv"
     )
 
