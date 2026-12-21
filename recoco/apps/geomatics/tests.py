@@ -302,24 +302,32 @@ def test_merge_pass3_deletes_orphan_old_commune(dept_39):
 
 
 @pytest.mark.django_db
-def test_merge_ignores_communes_of_other_countries(dept_39):
+def test_merge_pass2_keeps_projects_of_other_countries(dept_39):
     baker.make(models.Commune, insee="39378", postal="39320", admin_unit_1=dept_39)
-    belgian_communes = baker.make(
-        models.Commune,
-        insee="39023",
-        postal=iter(["1000", "1001"]),
-        admin_unit_1__admin_unit_0__country__code="BE",
-        _quantity=2,
+    belgian_commune = baker.make(
+        models.Commune, insee="39023", admin_unit_1__admin_unit_0__country__code="BE"
     )
-    project = baker.make(project_models.Project, commune=belgian_communes[0])
+    project = baker.make(project_models.Project, commune=belgian_commune)
 
     csv_data = make_merge_csv(("39023", "39378", "39320"))
     with patch("builtins.open", mock_open(read_data=csv_data)):
         merge_communes("merge.csv", False, io.StringIO())
 
     project.refresh_from_db()
-    assert project.commune == belgian_communes[0]
-    assert models.Commune.objects.filter(insee="39023").count() == 2
+    assert project.commune == belgian_commune
+
+
+@pytest.mark.django_db
+def test_merge_pass3_keeps_communes_of_other_countries(dept_39):
+    belgian_commune = baker.make(
+        models.Commune, insee="39023", admin_unit_1__admin_unit_0__country__code="BE"
+    )
+
+    csv_data = make_merge_csv(("39023", "39378", "39320"))
+    with patch("builtins.open", mock_open(read_data=csv_data)):
+        merge_communes("merge.csv", False, io.StringIO())
+
+    assert models.Commune.objects.filter(pk=belgian_commune.pk).exists()
 
 
 @pytest.mark.django_db

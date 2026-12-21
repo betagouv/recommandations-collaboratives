@@ -625,28 +625,22 @@ def test_resource_detail_contacts_to_display(request, client):
 
 @pytest.mark.django_db
 def test_resource_detail_contacts_limited_to_project_department(
-    request, client, department_01, department_with_id_1
+    client, current_site, make_project, department_01, department_with_id_1
 ):
-    site = get_current_site(request)
     local_contact = baker.make(
-        Contact, site=site, organization__admin_units_1=[department_01]
+        Contact, site=current_site, organization__admin_units_1=[department_01]
     )
     other_contact = baker.make(
-        Contact, site=site, organization__admin_units_1=[department_with_id_1]
+        Contact, site=current_site, organization__admin_units_1=[department_with_id_1]
     )
     resource = baker.make(
         models.Resource,
-        sites=[site],
+        sites=[current_site],
         status=models.Resource.PUBLISHED,
         contacts=[local_contact, other_contact],
     )
     membership = baker.make(projects_models.ProjectMember)
-    baker.make(
-        projects_models.Project,
-        sites=[site],
-        projectmember_set=[membership],
-        commune__admin_unit_1=department_01,
-    )
+    make_project(projectmember_set=[membership], commune__admin_unit_1=department_01)
 
     with login(client, user=membership.member):
         response = client.get(reverse("resources-resource-detail", args=[resource.id]))
