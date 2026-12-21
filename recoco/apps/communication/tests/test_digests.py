@@ -251,6 +251,26 @@ def test_send_digests_for_new_sites_by_user(request, make_project):
 
 
 @pytest.mark.django_db
+def test_new_site_digest_sends_both_department_keys(request, make_project):
+    nord = baker.make(geomatics_models.AdministrativeUnit1, code="59", name="Nord")
+    membership = baker.make(projects_models.ProjectMember, is_owner=True)
+    project = make_project(
+        projectmember_set=[membership],
+        commune=baker.make(geomatics_models.Commune, admin_unit_1=nord),
+        site=get_current_site(request),
+    )
+    notification = baker.make(
+        Notification, recipient=membership.member, action_object=project
+    )
+
+    digest = digests.make_digest_for_new_site(notification, membership.member)
+
+    commune = digest["project"]["commune"]
+    assert commune["admin_unit_1"] == {"code": "59", "name": "Nord"}
+    assert commune["department"] == {"code": "59", "name": "Nord"}
+
+
+@pytest.mark.django_db
 def test_send_digests_for_switchtender_by_user(
     request, client, make_project, current_site
 ):

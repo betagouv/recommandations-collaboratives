@@ -461,6 +461,11 @@ def make_digest_for_new_site(notification, user):
     # NOTE mose information associated to project on this one.  can we make
     # the same for all ? so make_project_digest could be used in all
     # places?
+    admin_unit_1 = {
+        "code": project.commune.admin_unit_1.code,
+        "name": project.commune.admin_unit_1.name,
+    }
+
     return {
         "dashboard_url": utils.build_absolute_url(
             reverse("projects-project-list"), auto_login_user=user
@@ -476,10 +481,9 @@ def make_digest_for_new_site(notification, user):
             "commune": {
                 "postal": project.commune.postal,
                 "name": project.commune.name,
-                "admin_unit_1": {
-                    "code": project.commune.admin_unit_1.code,
-                    "name": project.commune.admin_unit_1.name,
-                },
+                "admin_unit_1": admin_unit_1,
+                # TODO: remove once the Brevo template reads `admin_unit_1`
+                "department": admin_unit_1,
             },
         },
     }
