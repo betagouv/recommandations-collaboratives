@@ -308,7 +308,7 @@ def test_reactivation_by_activity_does_not_remember(project_ready):
 # primary key moved from `code` (a string) to a surrogate `id` (an integer),
 # so comparing `project.commune.department_id` against a list of `code`
 # values would always be False after the migration (right table, wrong
-# column - see GEOMATIC_I18N.md).
+# column).
 @pytest.mark.django_db
 def test_in_allowed_departments_true_when_no_restriction(project):
     user = baker.make(auth.User)

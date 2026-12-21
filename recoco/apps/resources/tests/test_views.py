@@ -624,6 +624,37 @@ def test_resource_detail_contacts_to_display(request, client):
 
 
 @pytest.mark.django_db
+def test_resource_detail_contacts_limited_to_project_department(
+    request, client, department_01, department_with_id_1
+):
+    site = get_current_site(request)
+    local_contact = baker.make(
+        Contact, site=site, organization__departments=[department_01]
+    )
+    other_contact = baker.make(
+        Contact, site=site, organization__departments=[department_with_id_1]
+    )
+    resource = baker.make(
+        models.Resource,
+        sites=[site],
+        status=models.Resource.PUBLISHED,
+        contacts=[local_contact, other_contact],
+    )
+    membership = baker.make(projects_models.ProjectMember)
+    baker.make(
+        projects_models.Project,
+        sites=[site],
+        projectmember_set=[membership],
+        commune__department=department_01,
+    )
+
+    with login(client, user=membership.member):
+        response = client.get(reverse("resources-resource-detail", args=[resource.id]))
+
+    assert list(response.context["contacts"]) == [local_contact]
+
+
+@pytest.mark.django_db
 def test_resource_detail_ds_prefill_button(request, client):
     site = get_current_site(request)
     resource = Recipe(
@@ -689,6 +720,26 @@ def test_create_new_resource_and_redirect(request, client):
     resource = models.Resource.on_site.all()[0]
     assert resource.content == data["content"]
     assert resource.site_origin == get_current_site(request)
+
+
+@pytest.mark.django_db
+def test_create_resource_selects_departments_by_code(
+    client, current_site, department_01, department_with_id_1
+):
+    corse = baker.make(geomatics.Department, id=3, code="2A")
+    data = {
+        "title": "a title",
+        "status": 0,
+        "content": "this is some content",
+        "departments": ["01", "2A"],
+    }
+
+    with login(client, groups=["example_com_staff"]):
+        response = client.post(reverse("resources-resource-create"), data=data)
+
+    assert response.status_code == 302
+    resource = models.Resource.on_site.get()
+    assert set(resource.departments.all()) == {department_01, corse}
 
 
 ########################################################################
