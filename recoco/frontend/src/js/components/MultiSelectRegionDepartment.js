@@ -71,7 +71,7 @@ document.addEventListener('alpine:init', () => {
         this.regions = data || [];
         this.options = [];
         this.regions.forEach((region) => {
-          region.departments.forEach((dep) => {
+          region.admin_units_1.forEach((dep) => {
             this.options.push({
               value: dep.code,
               text: `(${dep.code}) ${dep.name}`,
@@ -164,16 +164,16 @@ document.addEventListener('alpine:init', () => {
     // Region-specific methods
     handleRegionSelect(region) {
       if (!this.displayRegions) return;
-      const allSelected = region.departments.every((dep) =>
+      const allSelected = region.admin_units_1.every((dep) =>
         this.selected.includes(dep.code)
       );
       if (allSelected) {
-        region.departments.forEach((dep) => {
+        region.admin_units_1.forEach((dep) => {
           const idx = this.selected.indexOf(dep.code);
           if (idx !== -1) this.selected.splice(idx, 1);
         });
       } else {
-        region.departments.forEach((dep) => {
+        region.admin_units_1.forEach((dep) => {
           if (!this.selected.includes(dep.code)) {
             this.selected.push(dep.code);
           }
@@ -191,7 +191,7 @@ document.addEventListener('alpine:init', () => {
     },
     isRegionSelected(region) {
       if (!this.displayRegions) return false;
-      return region.departments.every((dep) =>
+      return region.admin_units_1.every((dep) =>
         this.selected.includes(dep.code)
       );
     },

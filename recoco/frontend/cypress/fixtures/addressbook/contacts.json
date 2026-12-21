@@ -4,7 +4,7 @@
     "pk": 1,
     "fields": {
       "name": "DDT 01",
-      "departments": ["42"]
+      "admin_units_1": ["42"]
     }
   },
   {

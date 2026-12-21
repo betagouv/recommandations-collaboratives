@@ -75,7 +75,7 @@ export function projectsUrl({
   url = '/api/projects/?' + params.toString();
 
   if (departments.length) {
-    departments = departments.map((code) => `departments=${code}`).join('&');
+    departments = departments.map((code) => `admin_units_1=${code}`).join('&');
     url = url + '&' + departments;
   }
   if (status.length) {
@@ -136,10 +136,7 @@ export function searchOrganizationGroupsUrl(search) {
 export function organizationGroupsUrl() {
   return `/api/addressbook/organizationgroups/`;
 }
-// department
-export function departmentsUrl() {
-  return `/api/departments/`;
-}
+
 // Contacts
 export function searchContactsUrl(
   search,
@@ -154,7 +151,7 @@ export function searchContactsUrl(
   }
   url = `/api/addressbook/contacts/?${params}`;
   if (departments.length) {
-    departments = departments.map((code) => `departments=${code}`).join('&');
+    departments = departments.map((code) => `admin_units_1=${code}`).join('&');
     url = url + '&' + departments;
   }
   return url;
@@ -276,12 +273,17 @@ export function resourceUrl(resourceId) {
   return `/api/resources/${resourceId}/`;
 }
 
-// Regions :
-export function regionsUrl() {
-  return `/api/regions/`;
+// Administrative unit 0 (regions)
+export function adminUnits0Url() {
+  return `/api/admin-units-0/`;
 }
 
-// Communes :
+// Administrative unit 1 (departements or provinces)
+export function adminUnits1Url() {
+  return `/api/admin-units-1/`;
+}
+
+// Communes
 export function communesUrl() {
   return `/api/communes/`;
 }

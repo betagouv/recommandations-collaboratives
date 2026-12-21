@@ -21,8 +21,8 @@
     {% if project.commune %}
         {{ project.commune.name|json_script:"project-commune-name" }}
         {{ project.commune.postal|json_script:"project-commune-postal" }}
-        {{ project.commune.department.code|json_script:"project-department-code" }}
-        {{ project.commune.department.region.name|json_script:"project-region" }}
+        {{ project.commune.admin_unit_1.code|json_script:"project-department-code" }}
+        {{ project.commune.admin_unit_1.admin_unit_0.name|json_script:"project-region" }}
     {% endif %}
     {{ project_tags|json_script:"project-tags" }}
     <div class="row justify-content-center">

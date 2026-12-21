@@ -28,7 +28,7 @@ Alpine.data('FormResource', (resourceId) => {
       category: "",
       tags: [],
       support_orga: null,
-      departments: [],
+      admin_units_1: [],
       expires_on: null,
       contacts: [],
     },
@@ -55,7 +55,7 @@ Alpine.data('FormResource', (resourceId) => {
             category = null,
             tags = [],
             support_orga = '',
-            departments = [],
+            admin_units_1 = [],
             expires_on = '',
             contacts = [],
           } = response.data;
@@ -70,7 +70,7 @@ Alpine.data('FormResource', (resourceId) => {
             category: category?.id ?? '', // ✅ API object -> name (string)
             tags,
             support_orga,
-            departments,
+            admin_units_1,
             expires_on,
             contacts,
           };

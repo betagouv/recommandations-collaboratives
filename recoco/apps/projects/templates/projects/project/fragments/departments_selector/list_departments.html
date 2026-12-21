@@ -52,7 +52,7 @@
                     </div>
                 </li>
                 <ul class="region-departments list-unstyled flex-column fr-mt-0">
-                    <template x-for="department in region.departments">
+                    <template x-for="department in region.admin_units_1">
                         <li class="bg-white appearance-none w-100 d-flex justify-content-start align-items-center department-item">
                             <div class="form-check w-100 d-flex align-items-center fr-p-0">
                                 <input x-on:input.change="handleDepartmentFilter(department)"

@@ -3,7 +3,7 @@
         Cette ressource est disponible dans les départements suivants :
     </span>
     <ul>
-        {% for department in resource.departments.all %}
+        {% for department in resource.admin_units_1.all %}
             <li class="fr-mx-1v">
                 {{ department.name }}
             </li>

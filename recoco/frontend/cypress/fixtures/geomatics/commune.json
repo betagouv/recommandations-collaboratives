@@ -1,7 +1,7 @@
 [
   {
     "fields": {
-      "department": "42",
+      "admin_unit_1": "42",
       "insee": "42123",
       "latitude": 48.9884059966,
       "longitude": 6.64577215725,
@@ -13,7 +13,7 @@
   },
   {
     "fields": {
-      "department": "42",
+      "admin_unit_1": "42",
       "insee": "30130",
       "latitude": 48.9884059966,
       "longitude": 6.64577215725,
@@ -25,7 +25,7 @@
   },
   {
     "fields": {
-      "department": "42",
+      "admin_unit_1": "42",
       "insee": "42218",
       "latitude": 45.446395841,
       "longitude": 4.39273574323,
@@ -37,7 +37,7 @@
   },
   {
     "fields": {
-      "department": "93",
+      "admin_unit_1": "93",
       "insee": "93006",
       "latitude": 48.8690836308,
       "longitude": 2.42274096688,

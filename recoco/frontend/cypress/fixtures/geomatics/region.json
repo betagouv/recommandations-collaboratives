@@ -1,16 +1,20 @@
 [
   {
     "fields": {
+      "code": "42",
+      "country": "FR",
       "name": "Région de test"
     },
-    "model": "geomatics.region",
-    "pk": "42"
+    "model": "geomatics.administrativeunit0",
+    "pk": 42
   },
   {
     "fields": {
+      "code": "1",
+      "country": "FR",
       "name": "Région de test numéro 2"
     },
-    "model": "geomatics.region",
-    "pk": "1"
+    "model": "geomatics.administrativeunit0",
+    "pk": 1
   }
 ]

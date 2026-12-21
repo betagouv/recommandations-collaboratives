@@ -8,7 +8,7 @@
       "phone_no": "0101010101",
       "organization_position": null,
       "deleted": null,
-      "departments": [42],
+      "admin_units_1": [42],
       "sites": [1]
     }
   },
@@ -21,7 +21,7 @@
       "phone_no": "0101010101",
       "organization_position": null,
       "deleted": null,
-      "departments": [42],
+      "admin_units_1": [42],
       "sites": [1]
     }
   },
@@ -34,7 +34,7 @@
       "phone_no": "0101010101",
       "organization_position": null,
       "deleted": null,
-      "departments": [42],
+      "admin_units_1": [42],
       "sites": [1]
     }
   },
@@ -47,7 +47,7 @@
       "phone_no": "0101010101",
       "organization_position": null,
       "deleted": null,
-      "departments": [42],
+      "admin_units_1": [42],
       "sites": [1]
     }
   },
@@ -60,7 +60,7 @@
       "phone_no": "",
       "organization_position": null,
       "deleted": null,
-      "departments": [42],
+      "admin_units_1": [42],
       "sites": [1]
     }
   },
@@ -73,7 +73,7 @@
       "phone_no": "",
       "organization_position": null,
       "deleted": null,
-      "departments": [42],
+      "admin_units_1": [42],
       "sites": [1]
     }
   },
@@ -86,7 +86,7 @@
       "phone_no": "",
       "organization_position": null,
       "deleted": null,
-      "departments": [42],
+      "admin_units_1": [42],
       "sites": [1]
     }
   }

@@ -70,10 +70,10 @@ Alpine.data('ContactBook', (departments, regions) => {
         nationalGroup.organizations.forEach(async (organization) => {
           if (
             organization.id == organizationId &&
-            organization.departments == undefined
+            organization.admin_units_1 == undefined
           ) {
             const response = await api.get(getOrganizationById(organizationId));
-            organization.departments = response.data.departments;
+            organization.admin_units_1 = response.data.admin_units_1;
           }
         })
       );

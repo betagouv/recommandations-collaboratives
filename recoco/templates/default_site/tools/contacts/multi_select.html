@@ -144,7 +144,7 @@
                                                             </div>
                                                             <div class="departments-list fr-ml-3w"
                                                                  x-ref="departmentsList">
-                                                                <template x-for="dep in region.departments" :key="dep.code">
+                                                                <template x-for="dep in region.admin_units_1" :key="dep.code">
                                                                     <div class="d-flex align-items-center department-item px-2 py-1 rounded cursor-pointer position-relative"
                                                                          :class="isDepartmentSelected(dep) ? 'selected-item' : ''">
                                                                         <input type="checkbox"

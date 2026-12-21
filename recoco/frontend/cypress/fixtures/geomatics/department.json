@@ -1,26 +1,29 @@
 [
   {
     "fields": {
-      "name": "Département de test",
-      "region": "42"
+      "admin_unit_0": 42,
+      "code": "42",
+      "name": "Département de test"
     },
-    "model": "geomatics.department",
-    "pk": "42"
+    "model": "geomatics.administrativeunit1",
+    "pk": 42
   },
   {
     "fields": {
-      "name": "Département de test numéro 2",
-      "region": "1"
+      "admin_unit_0": 1,
+      "code": "1",
+      "name": "Département de test numéro 2"
     },
-    "model": "geomatics.department",
-    "pk": "1"
+    "model": "geomatics.administrativeunit1",
+    "pk": 1
   },
   {
     "fields": {
-      "name": "Département de test numéro 3",
-      "region": "1"
+      "admin_unit_0": 1,
+      "code": "93",
+      "name": "Département de test numéro 3"
     },
-    "model": "geomatics.department",
-    "pk": "93"
+    "model": "geomatics.administrativeunit1",
+    "pk": 93
   }
 ]
