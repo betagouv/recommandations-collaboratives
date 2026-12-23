@@ -257,7 +257,7 @@ class BaseResourceDetailView(DetailView):
             if user_projects.count():
                 user_depts = (
                     user_projects.exclude(commune=None)
-                    .values_list("commune__department__code", flat=True)
+                    .values_list("commune__department", flat=True)
                     .distinct()
                 )
                 context["contacts"] = resource.contacts.filter(
@@ -576,6 +576,12 @@ class EditResourceForm(forms.ModelForm):
         required=False,
     )
     support_orga = forms.CharField(label="Structure porteuse", required=False)
+    departments = forms.ModelMultipleChoiceField(
+        label="Départements concernés",
+        queryset=geomatics_models.Department.objects.all(),
+        to_field_name="code",
+        required=False,
+    )
 
     class Meta:
         model = models.Resource

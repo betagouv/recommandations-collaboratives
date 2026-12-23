@@ -19,6 +19,8 @@ from rest_framework.test import APIClient
 from recoco.apps.api_keys.models import ServiceAPIKey
 from recoco.apps.projects.models import Project, ProjectSite
 
+pytest_plugins = ["recoco.apps.geomatics.fixtures"]
+
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_db(django_db_setup, django_db_blocker):
