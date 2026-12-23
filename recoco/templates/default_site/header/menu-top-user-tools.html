@@ -2,6 +2,7 @@
 {% load static %}
 {% load guardian_tags %}
 {% load projects_extra %}
+{% load wagtailcore_tags %}
 {% load django_vite %}
 {% block js %}
     {% vite_asset 'js/styles/header-user-tools.css.js' %}
@@ -87,6 +88,14 @@
                                target="_blank">Documentation <span class="visually-hidden">Nouvelle fenêtre</span></a>
                         </li>
                     {% endif %}
+                    {% wagtail_site as current_site %}
+                    {% for page in current_site.root_page.get_children.live %}
+                        {% if page.slug == "obtenir-de-l-aide" %}
+                            <li>
+                                <a class="fr-nav__link" href="{% pageurl page %}">Aide</a>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
                     <li>
                         <a class="fr-nav__link" href="{% url 'account_logout' %}">Déconnexion</a>
                     </li>
