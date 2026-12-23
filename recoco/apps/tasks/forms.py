@@ -29,7 +29,7 @@ class TaskRecommendationForm(forms.ModelForm):
 
     class Meta:
         model = models.TaskRecommendation
-        fields = ["condition_tags", "resource", "text", "departments"]
+        fields = ["condition_tags", "resource", "text", "admin_units_1"]
 
 
 class TaskFollowupForm(forms.ModelForm):
@@ -73,7 +73,7 @@ class PushTypeActionForm(forms.Form):
 
         project_qs = projects_models.Project.objects.filter(
             sites=current_site,
-        ).select_related("commune__department")
+        ).select_related("commune__admin_unit_1")
 
         if not is_staff_for_site(user, site=current_site):
             project_qs = project_qs.filter(switchtenders=user)

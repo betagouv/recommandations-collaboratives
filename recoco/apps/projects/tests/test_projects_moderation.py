@@ -12,7 +12,7 @@ from notifications.signals import notify
 
 from recoco import verbs
 from recoco.apps.geomatics import models as geomatics
-from recoco.apps.geomatics.models import Department
+from recoco.apps.geomatics.models import AdministrativeUnit1
 from recoco.apps.home.models import AdvisorAccessRequest, SiteConfiguration
 from recoco.apps.projects.models import Project, ProjectMember
 from recoco.utils import get_group_for_site, login
@@ -87,14 +87,14 @@ def test_project_moderation_notifies_regional_actors_when_accepted(
 
     st_group = auth.Group.objects.get(name="example_com_advisor")
 
-    dpt_nord = Recipe(geomatics.Department, code=59, name="Nord").make()
+    dpt_nord = Recipe(geomatics.AdministrativeUnit1, code=59, name="Nord").make()
     commune = Recipe(
-        geomatics.Commune, name="Lille", postal="59000", department=dpt_nord
+        geomatics.Commune, name="Lille", postal="59000", admin_unit_1=dpt_nord
     ).make()
 
     regional_actor = Recipe(auth.User).make()
     regional_actor.groups.add(st_group)
-    regional_actor.profile.departments.add(dpt_nord)
+    regional_actor.profile.admin_units_1.add(dpt_nord)
     regional_actor.profile.sites.add(current_site)
 
     membership = baker.make(ProjectMember, member=regional_actor, is_owner=True)
@@ -123,15 +123,17 @@ def test_project_moderation_does_not_notify_non_regional_actors_on_accept(
     baker.make(SiteConfiguration, site=current_site)
     group = auth.Group.objects.get(name="example_com_advisor")
 
-    dpt_nord = Recipe(geomatics.Department, code=59, name="Nord").make()
-    dpt_pdc = Recipe(geomatics.Department, code=62, name="Pas de Calais").make()
+    dpt_nord = Recipe(geomatics.AdministrativeUnit1, code=59, name="Nord").make()
+    dpt_pdc = Recipe(
+        geomatics.AdministrativeUnit1, code=62, name="Pas de Calais"
+    ).make()
     commune = Recipe(
-        geomatics.Commune, name="Lille", postal="59000", department=dpt_nord
+        geomatics.Commune, name="Lille", postal="59000", admin_unit_1=dpt_nord
     ).make()
 
     non_regional_actor = baker.make(auth.User, email="somewhere@else.info")
     non_regional_actor.groups.add(group)
-    non_regional_actor.profile.departments.add(dpt_pdc)
+    non_regional_actor.profile.admin_units_1.add(dpt_pdc)
 
     nr_membership = baker.make(
         ProjectMember,
@@ -288,11 +290,13 @@ class TestProjectModerationAdvisorRefuse:
 
         moderator = baker.make(auth.User)
 
-        dept_64 = baker.make(Department, code="64", name="Pyrénées-Atlantiques")
-        dept_33 = baker.make(Department, code="33", name="Gironde")
+        dept_64 = baker.make(
+            AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques"
+        )
+        dept_33 = baker.make(AdministrativeUnit1, code="33", name="Gironde")
 
         user = baker.make(auth.User, first_name="Anakin", last_name="Skywalker")
-        user.profile.departments.add(dept_33)
+        user.profile.admin_units_1.add(dept_33)
 
         advisor_access_request = baker.make(
             AdvisorAccessRequest,
@@ -301,7 +305,7 @@ class TestProjectModerationAdvisorRefuse:
             status="PENDING",
             comment="My comment",
         )
-        advisor_access_request.departments.add(dept_64)
+        advisor_access_request.admin_units_1.add(dept_64)
 
         with login(client, user=moderator):
             with patch("recoco.apps.projects.views.send_email") as mock_send_email:
@@ -319,7 +323,7 @@ class TestProjectModerationAdvisorRefuse:
         assert advisor_access_request.status == "REJECTED"
 
         user.refresh_from_db()
-        assert list(user.profile.departments.values_list("code", flat=True)) == ["33"]
+        assert list(user.profile.admin_units_1.values_list("code", flat=True)) == ["33"]
 
         advisor_group = get_group_for_site("advisor", current_site)
         assert not user.groups.filter(name=advisor_group.name).exists()
@@ -384,11 +388,13 @@ class TestProjectModerationAdvisorAccept:
     @pytest.mark.django_db
     @patch("recoco.apps.projects.utils.is_project_moderator", Mock(return_value=True))
     def test_post_request(self, client, current_site):
-        dept_64 = baker.make(Department, code="64", name="Pyrénées-Atlantiques")
-        dept_33 = baker.make(Department, code="33", name="Gironde")
+        dept_64 = baker.make(
+            AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques"
+        )
+        dept_33 = baker.make(AdministrativeUnit1, code="33", name="Gironde")
 
         user = baker.make(auth.User, first_name="Anakin", last_name="Skywalker")
-        user.profile.departments.add(dept_33)
+        user.profile.admin_units_1.add(dept_33)
 
         advisor_access_request = baker.make(
             AdvisorAccessRequest,
@@ -397,7 +403,7 @@ class TestProjectModerationAdvisorAccept:
             status="PENDING",
             comment="My comment",
         )
-        advisor_access_request.departments.add(dept_64)
+        advisor_access_request.admin_units_1.add(dept_64)
 
         with login(client):  # as moderar thanks to the mock
             with patch("recoco.apps.projects.views.send_email") as mock_send_email:
@@ -412,7 +418,7 @@ class TestProjectModerationAdvisorAccept:
             assert response.url == "/projects/moderation/"
 
         user.refresh_from_db()
-        assert list(user.profile.departments.values_list("code", flat=True)) == [
+        assert list(user.profile.admin_units_1.values_list("code", flat=True)) == [
             "33",
             "64",
         ]
@@ -488,16 +494,18 @@ class TestProjectModerationAdvisorModify:
     def test_post_request(self, client, current_site):
         moderator = baker.make(auth.User)
 
-        dept_64 = baker.make(Department, code="64", name="Pyrénées-Atlantiques")
-        dept_33 = baker.make(Department, code="33", name="Gironde")
+        dept_64 = baker.make(
+            AdministrativeUnit1, code="64", name="Pyrénées-Atlantiques"
+        )
+        dept_33 = baker.make(AdministrativeUnit1, code="33", name="Gironde")
 
         user = baker.make(auth.User)
-        user.profile.departments.add(dept_33, dept_64)
+        user.profile.admin_units_1.add(dept_33, dept_64)
 
         advisor_access_request = baker.make(
             AdvisorAccessRequest, site=current_site, user=user, status="ACCEPTED"
         )
-        advisor_access_request.departments.add(dept_64)
+        advisor_access_request.admin_units_1.add(dept_64)
 
         with login(client, user=moderator):
             response = client.post(
@@ -516,7 +524,7 @@ class TestProjectModerationAdvisorModify:
         assert advisor_access_request.status == "PENDING"
 
         user.refresh_from_db()
-        assert list(user.profile.departments.values_list("code", flat=True)) == [
+        assert list(user.profile.admin_units_1.values_list("code", flat=True)) == [
             "33",
             "64",
         ]

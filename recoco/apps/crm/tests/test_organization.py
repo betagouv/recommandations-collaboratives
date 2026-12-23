@@ -88,18 +88,18 @@ def test_crm_organization_list_filters_organizations_by_name(request, client):
 def test_crm_organization_list_filters_organizations_by_department(request, client):
     site = get_current_site(request)
 
-    department = baker.make(geomatics.Department, code="01")
-    other_department = baker.make(geomatics.Department, code="02")
+    department = baker.make(geomatics.AdministrativeUnit1, code="01")
+    other_department = baker.make(geomatics.AdministrativeUnit1, code="02")
 
     expected = baker.make(addressbook_models.Organization)
     expected.sites.add(site)
-    expected.departments.add(department)
+    expected.admin_units_1.add(department)
 
     unexpected = baker.make(addressbook_models.Organization)
     unexpected.sites.add(site)
-    unexpected.departments.add(other_department)
+    unexpected.admin_units_1.add(other_department)
 
-    url = reverse("crm-organization-list") + f"?departments={department.code}"
+    url = reverse("crm-organization-list") + f"?admin_units_1={department.code}"
 
     with login(client) as user:
         assign_perm("use_crm", user, site)
@@ -199,7 +199,7 @@ def test_crm_organization_update_page_with_permission(request, client):
 def test_crm_organization_update_processing(request, client):
     site = get_current_site(request)
 
-    departments = baker.make(geomatics.Department, _quantity=4)
+    departments = baker.make(geomatics.AdministrativeUnit1, _quantity=4)
 
     org = baker.make(addressbook_models.Organization)
     org.sites.add(site)
@@ -207,7 +207,7 @@ def test_crm_organization_update_processing(request, client):
     url = reverse("crm-organization-update", args=[org.id])
 
     selected = [d.code for d in departments[1:3]]
-    data = {"name": "a new name", "departments": selected}
+    data = {"name": "a new name", "admin_units_1": selected}
 
     with login(client) as user:
         assign_perm("use_crm", user, site)
@@ -218,7 +218,7 @@ def test_crm_organization_update_processing(request, client):
     # org data is updated
     org.refresh_from_db()
     assert org.name == data["name"]
-    org_dpts = (d.code for d in org.departments.all())
+    org_dpts = (d.code for d in org.admin_units_1.all())
     assert set(org_dpts) == set(selected)
 
 
@@ -397,13 +397,13 @@ def test_crm_organization_merge_page_with_empty_list(request, client):
 def generate_orgs(request):
     site = get_current_site(request)
 
-    departments = baker.make(geomatics.Department, _quantity=4)
+    departments = baker.make(geomatics.AdministrativeUnit1, _quantity=4)
 
     orgs = []
     for d in departments:
         o = baker.make(addressbook_models.Organization)
         o.sites.add(site)
-        o.departments.add(d)
+        o.admin_units_1.add(d)
         orgs.append(o)
 
     return orgs, departments, site
@@ -430,7 +430,7 @@ def test_crm_organization_merge_processing(request, client):
 
     org = orgs[0]
     assert org.name == data["name"]
-    org_dpts = (d.code for d in org.departments.all())
+    org_dpts = (d.code for d in org.admin_units_1.all())
     assert set(org_dpts) == set(d.code for d in departments)
 
 

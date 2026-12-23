@@ -47,17 +47,22 @@ def test_country_str_returns_name():
 def test_region_requires_a_country():
     """Phase 2 tightens country to non-null now that every region is backfilled."""
     with pytest.raises(IntegrityError):
-        baker.make(models.Region, code="84", name="Auvergne-Rhône-Alpes", country=None)
+        baker.make(
+            models.AdministrativeUnit0,
+            code="84",
+            name="Auvergne-Rhône-Alpes",
+            country=None,
+        )
 
 
 @pytest.mark.django_db
 def test_region_can_be_scoped_to_a_country():
     belgium = baker.make(models.Country, code="BE", name="Belgique")
     region = baker.make(
-        models.Region, code="WA", name="Région wallonne", country=belgium
+        models.AdministrativeUnit0, code="WA", name="Région wallonne", country=belgium
     )
     assert region.country == belgium
-    assert region in belgium.regions.all()
+    assert region in belgium.admin_units_0.all()
 
 
 @pytest.mark.django_db
@@ -65,20 +70,33 @@ def test_two_regions_can_share_a_code_across_countries():
     """`code` is only unique per-country now (region/department use surrogate ids)."""
     france = baker.make(models.Country, code="FR", name="France")
     belgium = baker.make(models.Country, code="BE", name="Belgique")
-    baker.make(models.Region, code="84", name="Auvergne-Rhône-Alpes", country=france)
+    baker.make(
+        models.AdministrativeUnit0,
+        code="84",
+        name="Auvergne-Rhône-Alpes",
+        country=france,
+    )
     same_code_other_country = baker.make(
-        models.Region, code="84", name="Some Belgian region", country=belgium
+        models.AdministrativeUnit0,
+        code="84",
+        name="Some Belgian region",
+        country=belgium,
     )
     assert same_code_other_country.pk is not None
 
 
 @pytest.mark.django_db
 def test_two_departments_can_share_a_code_across_regions():
-    region_a = baker.make(models.Region, code="84", name="Auvergne-Rhône-Alpes")
-    region_b = baker.make(models.Region, code="11", name="Île-de-France")
-    baker.make(models.Department, code="01", name="Ain", region=region_a)
+    region_a = baker.make(
+        models.AdministrativeUnit0, code="84", name="Auvergne-Rhône-Alpes"
+    )
+    region_b = baker.make(models.AdministrativeUnit0, code="11", name="Île-de-France")
+    baker.make(models.AdministrativeUnit1, code="01", name="Ain", admin_unit_0=region_a)
     same_code_other_region = baker.make(
-        models.Department, code="01", name="Some other department", region=region_b
+        models.AdministrativeUnit1,
+        code="01",
+        name="Some other department",
+        admin_unit_0=region_b,
     )
     assert same_code_other_region.pk is not None
 
@@ -100,8 +118,8 @@ def test_load_communes_fails_when_no_file_provided():
 def test_load_empty_file_do_not_create_anything():
     with patch("builtins.open", mock_open(read_data="")):
         call_command("loadcommunes", "empty.csv")
-    assert models.Region.objects.count() == 0
-    assert models.Department.objects.count() == 0
+    assert models.AdministrativeUnit0.objects.count() == 0
+    assert models.AdministrativeUnit1.objects.count() == 0
     assert models.Commune.objects.count() == 0
 
 
@@ -109,11 +127,11 @@ def test_load_empty_file_do_not_create_anything():
 def test_load_file_create_region_department_and_commune():
     with patch("builtins.open", mock_open(read_data=CSV)):
         call_command("loadcommunes", "communes.csv")
-    region = models.Region.objects.all()[0]
+    region = models.AdministrativeUnit0.objects.all()[0]
     assert region.name == "Auvergne-Rhône-Alpes"
     assert region.code == "84"
     assert region.country.code == "FR"
-    department = models.Department.objects.all()[0]
+    department = models.AdministrativeUnit1.objects.all()[0]
     assert department.name == "Ain"
     assert department.code == "01"
     commune = models.Commune.objects.all()[0]
@@ -155,8 +173,15 @@ def make_merge_csv(*rows):
 
 @pytest.fixture
 def dept_39(db):
-    region = baker.make(models.Region, code="84", name="Bourgogne-Franche-Comté")
-    return baker.make(models.Department, code="39", name="Jura", region=region)
+    region = baker.make(
+        models.AdministrativeUnit0,
+        code="84",
+        name="Bourgogne-Franche-Comté",
+        country=get_france(),
+    )
+    return baker.make(
+        models.AdministrativeUnit1, code="39", name="Jura", admin_unit_0=region
+    )
 
 
 # --- Pass 1: create / rename new communes ---
@@ -164,7 +189,7 @@ def dept_39(db):
 
 @pytest.mark.django_db
 def test_merge_pass1_creates_new_commune(dept_39):
-    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
+    baker.make(models.Commune, insee="39023", postal="39190", admin_unit_1=dept_39)
     csv_data = make_merge_csv(("39023", "39378", "39320"))
     with patch("builtins.open", mock_open(read_data=csv_data)):
         created, renamed, updated, deleted, warned = merge_communes(
@@ -181,7 +206,7 @@ def test_merge_pass1_renames_existing_commune_when_name_differs(dept_39):
         insee="39378",
         postal="39320",
         name="Ancien Nom",
-        department=dept_39,
+        admin_unit_1=dept_39,
     )
     csv_data = make_merge_csv(("39023", "39378", "39320"))
     with patch("builtins.open", mock_open(read_data=csv_data)):
@@ -197,7 +222,7 @@ def test_merge_pass1_renames_existing_commune_when_name_differs(dept_39):
 
 @pytest.mark.django_db
 def test_merge_pass1_falls_back_to_old_commune_postal(dept_39):
-    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
+    baker.make(models.Commune, insee="39023", postal="39190", admin_unit_1=dept_39)
     csv_data = make_merge_csv(("39023", "39378", ""))  # no postal in CSV
     with patch("builtins.open", mock_open(read_data=csv_data)):
         created, renamed, updated, deleted, warned = merge_communes(
@@ -227,10 +252,10 @@ def test_merge_pass1_warns_when_no_postal_and_no_old_commune():
 @pytest.mark.django_db
 def test_merge_pass2_updates_project_commune(dept_39):
     old_commune = baker.make(
-        models.Commune, insee="39023", postal="39190", department=dept_39
+        models.Commune, insee="39023", postal="39190", admin_unit_1=dept_39
     )
     new_commune = baker.make(
-        models.Commune, insee="39378", postal="39320", department=dept_39
+        models.Commune, insee="39378", postal="39320", admin_unit_1=dept_39
     )
     project = baker.make(project_models.Project, commune=old_commune)
 
@@ -248,8 +273,8 @@ def test_merge_pass2_updates_project_commune(dept_39):
 
 @pytest.mark.django_db
 def test_merge_pass2_skips_when_no_projects(dept_39):
-    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
-    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
+    baker.make(models.Commune, insee="39023", postal="39190", admin_unit_1=dept_39)
+    baker.make(models.Commune, insee="39378", postal="39320", admin_unit_1=dept_39)
 
     csv_data = make_merge_csv(("39023", "39378", "39320"))
     with patch("builtins.open", mock_open(read_data=csv_data)):
@@ -264,8 +289,8 @@ def test_merge_pass2_skips_when_no_projects(dept_39):
 
 @pytest.mark.django_db
 def test_merge_pass3_deletes_orphan_old_commune(dept_39):
-    baker.make(models.Commune, insee="39023", postal="39190", department=dept_39)
-    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
+    baker.make(models.Commune, insee="39023", postal="39190", admin_unit_1=dept_39)
+    baker.make(models.Commune, insee="39378", postal="39320", admin_unit_1=dept_39)
 
     csv_data = make_merge_csv(("39023", "39378", "39320"))
     with patch("builtins.open", mock_open(read_data=csv_data)):
@@ -277,11 +302,40 @@ def test_merge_pass3_deletes_orphan_old_commune(dept_39):
 
 
 @pytest.mark.django_db
+def test_merge_pass2_keeps_projects_of_other_countries(dept_39):
+    baker.make(models.Commune, insee="39378", postal="39320", admin_unit_1=dept_39)
+    belgian_commune = baker.make(
+        models.Commune, insee="39023", admin_unit_1__admin_unit_0__country__code="BE"
+    )
+    project = baker.make(project_models.Project, commune=belgian_commune)
+
+    csv_data = make_merge_csv(("39023", "39378", "39320"))
+    with patch("builtins.open", mock_open(read_data=csv_data)):
+        merge_communes("merge.csv", False, io.StringIO())
+
+    project.refresh_from_db()
+    assert project.commune == belgian_commune
+
+
+@pytest.mark.django_db
+def test_merge_pass3_keeps_communes_of_other_countries(dept_39):
+    belgian_commune = baker.make(
+        models.Commune, insee="39023", admin_unit_1__admin_unit_0__country__code="BE"
+    )
+
+    csv_data = make_merge_csv(("39023", "39378", "39320"))
+    with patch("builtins.open", mock_open(read_data=csv_data)):
+        merge_communes("merge.csv", False, io.StringIO())
+
+    assert models.Commune.objects.filter(pk=belgian_commune.pk).exists()
+
+
+@pytest.mark.django_db
 def test_merge_pass3_keeps_commune_still_used_by_project(dept_39):
     old_commune = baker.make(
-        models.Commune, insee="39023", postal="39190", department=dept_39
+        models.Commune, insee="39023", postal="39190", admin_unit_1=dept_39
     )
-    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
+    baker.make(models.Commune, insee="39378", postal="39320", admin_unit_1=dept_39)
     baker.make(project_models.Project, commune=old_commune)
 
     csv_data = make_merge_csv(("39023", "39378", "39320"))
@@ -299,7 +353,7 @@ def test_merge_pass3_does_not_delete_self_merging_commune(dept_39):
         insee="39378",
         postal="39320",
         name="Commune Nouvelle",
-        department=dept_39,
+        admin_unit_1=dept_39,
     )
     csv_data = make_merge_csv(("39378", "39378", "39320"))
     with patch("builtins.open", mock_open(read_data=csv_data)):
@@ -316,9 +370,9 @@ def test_merge_pass3_does_not_delete_self_merging_commune(dept_39):
 @pytest.mark.django_db
 def test_merge_dry_run_does_not_write(dept_39):
     old_commune = baker.make(
-        models.Commune, insee="39023", postal="39190", department=dept_39
+        models.Commune, insee="39023", postal="39190", admin_unit_1=dept_39
     )
-    baker.make(models.Commune, insee="39378", postal="39320", department=dept_39)
+    baker.make(models.Commune, insee="39378", postal="39320", admin_unit_1=dept_39)
     project = baker.make(project_models.Project, commune=old_commune)
 
     csv_data = make_merge_csv(("39023", "39378", "39320"))
@@ -340,10 +394,10 @@ def test_merge_dry_run_does_not_write(dept_39):
 @pytest.mark.django_db
 def test_mergecommunes_command_updates_project_and_prints_summary(capsys, dept_39):
     old_commune = baker.make(
-        models.Commune, insee="39023", postal="39190", department=dept_39
+        models.Commune, insee="39023", postal="39190", admin_unit_1=dept_39
     )
     new_commune = baker.make(
-        models.Commune, insee="39378", postal="39320", department=dept_39
+        models.Commune, insee="39378", postal="39320", admin_unit_1=dept_39
     )
     project = baker.make(project_models.Project, commune=old_commune)
 
@@ -365,7 +419,7 @@ def test_mergecommunes_command_updates_project_and_prints_summary(capsys, dept_3
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "url_name", ["regions-list", "departments-list", "communes-list"]
+    "url_name", ["admin-units-0-list", "admin-units-1-list", "communes-list"]
 )
 def test_anonymous_user_can_access_geomatics_rest_endpoint(api_client, url_name):
     response = api_client.get(reverse(url_name))
@@ -374,7 +428,7 @@ def test_anonymous_user_can_access_geomatics_rest_endpoint(api_client, url_name)
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "url_name", ["regions-list", "departments-list", "communes-list"]
+    "url_name", ["admin-units-0-list", "admin-units-1-list", "communes-list"]
 )
 def test_logged_in_user_can_access_geomatics_rest_endpoint(api_client, url_name):
     user = baker.make(auth_models.User)

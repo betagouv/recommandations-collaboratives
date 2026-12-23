@@ -145,8 +145,8 @@ class UserProfile(models.Model):
         auth_models.User, on_delete=models.CASCADE, related_name="profile"
     )
 
-    departments = models.ManyToManyField(
-        geomatics.Department, related_name="user_profiles", blank=True
+    admin_units_1 = models.ManyToManyField(
+        geomatics.AdministrativeUnit1, related_name="user_profiles", blank=True
     )
 
     organization = models.ForeignKey(
@@ -615,8 +615,8 @@ class AdvisorAccessRequest(TimeStampedModel):
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE)
 
-    departments = models.ManyToManyField(
-        geomatics.Department,
+    admin_units_1 = models.ManyToManyField(
+        geomatics.AdministrativeUnit1,
         blank=True,
         help_text="Départements pour lesquels le conseiller demande un accès",
     )

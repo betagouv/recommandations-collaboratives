@@ -12,33 +12,45 @@ from rest_framework import viewsets
 
 from . import models
 from .serializers import (
+    AdministrativeUnit0Serializer,
+    AdministrativeUnit1Serializer,
     CommuneSerializer,
-    DepartmentSerializer,
-    RegionSerializer,
 )
 
 
 ########################################################################
 # REST API
 ########################################################################
-class DepartmentViewSet(viewsets.ReadOnlyModelViewSet):
+class AdministrativeUnit1ViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
-        return models.Department.objects.all().select_related("region").order_by("name")
+        return (
+            models.AdministrativeUnit1.objects.all()
+            .select_related("admin_unit_0")
+            .order_by("name")
+        )
 
-    serializer_class = DepartmentSerializer
+    serializer_class = AdministrativeUnit1Serializer
+    # shortcut: code is unique per parent only, fine while France is the only
+    # country; switch to id or a country-scoped route when adding one
+    lookup_field = "code"
 
 
-class RegionViewSet(viewsets.ReadOnlyModelViewSet):
+class AdministrativeUnit0ViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
-        return models.Region.objects.prefetch_related("departments").order_by("name")
+        return models.AdministrativeUnit0.objects.prefetch_related(
+            "admin_units_1"
+        ).order_by("name")
 
-    serializer_class = RegionSerializer
+    serializer_class = AdministrativeUnit0Serializer
+    # shortcut: code is unique per parent only, fine while France is the only
+    # country; switch to id or a country-scoped route when adding one
+    lookup_field = "code"
 
 
 class CommuneViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return models.Commune.objects.select_related(
-            "department", "department__region"
+            "admin_unit_1", "admin_unit_1__admin_unit_0"
         ).order_by("name")
 
     serializer_class = CommuneSerializer

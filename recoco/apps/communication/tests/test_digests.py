@@ -202,23 +202,23 @@ def test_send_digests_for_new_sites_by_user(request, make_project):
     advisor_group = auth.Group.objects.get(name="example_com_advisor")
 
     # regional actor
-    dpt_nord = Recipe(geomatics_models.Department, code=59, name="Nord").make()
+    dpt_nord = Recipe(geomatics_models.AdministrativeUnit1, code=59, name="Nord").make()
     commune = Recipe(
-        geomatics_models.Commune, name="Lille", postal="59000", department=dpt_nord
+        geomatics_models.Commune, name="Lille", postal="59000", admin_unit_1=dpt_nord
     ).make()
     regional_actor = Recipe(auth.User).make()
     regional_actor.groups.add(advisor_group)
-    regional_actor.profile.departments.add(dpt_nord)
+    regional_actor.profile.admin_units_1.add(dpt_nord)
     regional_actor.profile.sites.add(current_site)
 
     # non regional actor
-    dpt_npdc = Recipe(geomatics_models.Department, code=62, name="PDC").make()
+    dpt_npdc = Recipe(geomatics_models.AdministrativeUnit1, code=62, name="PDC").make()
     commune = Recipe(
-        geomatics_models.Commune, name="Attin", postal="62170", department=dpt_nord
+        geomatics_models.Commune, name="Attin", postal="62170", admin_unit_1=dpt_nord
     ).make()
     non_regional_actor = Recipe(auth.User).make()
     non_regional_actor.groups.add(advisor_group)
-    non_regional_actor.profile.departments.add(dpt_npdc)
+    non_regional_actor.profile.admin_units_1.add(dpt_npdc)
     non_regional_actor.profile.sites.add(current_site)
 
     # moderator
@@ -251,6 +251,25 @@ def test_send_digests_for_new_sites_by_user(request, make_project):
 
 
 @pytest.mark.django_db
+def test_new_site_digest_sends_both_department_keys(make_project):
+    membership = baker.make(projects_models.ProjectMember, is_owner=True)
+    project = make_project(
+        projectmember_set=[membership],
+        commune__admin_unit_1__code="59",
+        commune__admin_unit_1__name="Nord",
+    )
+    notification = baker.make(
+        Notification, recipient=membership.member, action_object=project
+    )
+
+    digest = digests.make_digest_for_new_site(notification, membership.member)
+
+    commune = digest["project"]["commune"]
+    assert commune["admin_unit_1"] == {"code": "59", "name": "Nord"}
+    assert commune["department"] == {"code": "59", "name": "Nord"}
+
+
+@pytest.mark.django_db
 def test_send_digests_for_switchtender_by_user(
     request, client, make_project, current_site
 ):
@@ -259,9 +278,9 @@ def test_send_digests_for_switchtender_by_user(
     advisor_group = auth.Group.objects.get(name="example_com_advisor")
 
     # regional actor
-    dpt_nord = Recipe(geomatics_models.Department, code=59, name="Nord").make()
+    dpt_nord = Recipe(geomatics_models.AdministrativeUnit1, code=59, name="Nord").make()
     commune = Recipe(
-        geomatics_models.Commune, name="Lille", postal="59000", department=dpt_nord
+        geomatics_models.Commune, name="Lille", postal="59000", admin_unit_1=dpt_nord
     ).make()
 
     organization = Recipe(addressbook_models.Organization, name="Orga").make()
@@ -270,21 +289,21 @@ def test_send_digests_for_switchtender_by_user(
     regional_actor.profile.organization = organization
     regional_actor.profile.save()
     regional_actor.groups.add(advisor_group)
-    regional_actor.profile.departments.add(dpt_nord)
+    regional_actor.profile.admin_units_1.add(dpt_nord)
 
     regional_actor2 = Recipe(auth.User).make()
     regional_actor2.groups.add(advisor_group)
-    regional_actor2.profile.departments.add(dpt_nord)
+    regional_actor2.profile.admin_units_1.add(dpt_nord)
     regional_actor2.profile.sites.add(current_site)
 
     # non regional actor
-    dpt_npdc = Recipe(geomatics_models.Department, code=62, name="PDC").make()
+    dpt_npdc = Recipe(geomatics_models.AdministrativeUnit1, code=62, name="PDC").make()
     commune = Recipe(
-        geomatics_models.Commune, name="Attin", postal="62170", department=dpt_nord
+        geomatics_models.Commune, name="Attin", postal="62170", admin_unit_1=dpt_nord
     ).make()
     non_regional_actor = Recipe(auth.User).make()
     non_regional_actor.groups.add(advisor_group)
-    non_regional_actor.profile.departments.add(dpt_npdc)
+    non_regional_actor.profile.admin_units_1.add(dpt_npdc)
     non_regional_actor.profile.sites.add(current_site)
 
     membership = baker.make(projects_models.ProjectMember, is_owner=True)

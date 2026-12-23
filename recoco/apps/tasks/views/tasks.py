@@ -309,7 +309,7 @@ def task_generate_ds_prefill(request, task_id):
 
     # fetches task to check permission
     try:
-        task = models.Task.objects.select_related("project__commune__department").get(
+        task = models.Task.objects.select_related("project__commune__admin_unit_1").get(
             id=task_id
         )
     except models.Task.DoesNotExist:
@@ -340,7 +340,7 @@ def task_recommendation_list(request):
     recommendations = (
         models.TaskRecommendation.on_site.all()
         .select_related("resource__category")
-        .prefetch_related("departments", "condition_tags")
+        .prefetch_related("admin_units_1", "condition_tags")
     )
 
     return render(request, "tasks/tasks/recommendation_list.html", locals())
@@ -449,10 +449,10 @@ def presuggest_task(request, project_id):
         if not project.commune:
             continue
 
-        if recommandation.departments.all().count() > 0:
+        if recommandation.admin_units_1.all().count() > 0:
             if (
-                project.commune.department.code
-                not in recommandation.departments.values_list("code", flat=True)
+                project.commune.admin_unit_1.code
+                not in recommandation.admin_units_1.values_list("code", flat=True)
             ):
                 continue
 

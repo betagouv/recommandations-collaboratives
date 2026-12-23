@@ -54,11 +54,11 @@ class ProjectActivityFilter(BaseFilterBackend):
         return queryset
 
 
-class DepartmentsFilter(BaseFilterBackend):
+class AdministrativeUnit1Filter(BaseFilterBackend):
     def filter_queryset(self, request, queryset, view):
-        departments = request.GET.getlist("departments", None)
+        departments = request.GET.getlist("admin_units_1", None)
         if departments:
-            queryset = queryset.filter(commune__department__code__in=departments)
+            queryset = queryset.filter(commune__admin_unit_1__code__in=departments)
         return queryset
 
 

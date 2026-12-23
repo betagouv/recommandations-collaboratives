@@ -115,15 +115,15 @@ class CRMProfileForm(forms.ModelForm):
 class CRMOrganizationForm(forms.ModelForm):
     """Update an organization"""
 
-    departments = forms.ModelMultipleChoiceField(
-        queryset=geomatics_models.Department.objects.all(),
+    admin_units_1 = forms.ModelMultipleChoiceField(
+        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
         to_field_name="code",
         required=False,
     )
 
     class Meta:
         model = addressbook_models.Organization
-        fields = ["name", "departments"]
+        fields = ["name", "admin_units_1"]
 
 
 class CRMOrganizationMergeForm(forms.Form):
@@ -143,15 +143,15 @@ class CRMOrganizationMergeForm(forms.Form):
 class CRMAdvisorForm(forms.ModelForm):
     """Update an advisor profile department list"""
 
-    departments = forms.ModelMultipleChoiceField(
-        queryset=geomatics_models.Department.objects.all(),
+    admin_units_1 = forms.ModelMultipleChoiceField(
+        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
         to_field_name="code",
         required=False,
     )
 
     class Meta:
         model = home_models.UserProfile
-        fields = ["departments"]
+        fields = ["admin_units_1"]
 
 
 class CRMSearchForm(forms.Form):

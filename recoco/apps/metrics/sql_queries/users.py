@@ -32,7 +32,9 @@ def get_queryset() -> QuerySet:
                 default=False,
                 output_field=BooleanField(),
             ),
-            advising_departments=ArrayAgg("profile__departments__code", distinct=True),
+            advising_departments=ArrayAgg(
+                "profile__admin_units_1__code", distinct=True
+            ),
         )
         .annotate(
             is_site_staff=Case(
@@ -45,12 +47,12 @@ def get_queryset() -> QuerySet:
             advisor_scope=Case(
                 When(
                     is_advisor=True,
-                    profile__departments__isnull=True,
+                    profile__admin_units_1__isnull=True,
                     then=Value("NATIO"),
                 ),
                 When(
                     is_advisor=True,
-                    profile__departments__isnull=False,
+                    profile__admin_units_1__isnull=False,
                     then=Value("REGIO"),
                 ),
                 default=None,

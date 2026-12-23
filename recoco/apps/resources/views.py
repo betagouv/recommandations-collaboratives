@@ -73,11 +73,11 @@ def resource_search(request):
     if request.user.is_authenticated and request.user.profile:
         if check_if_advisor(request.user, request.site):
             user_departments_codes = list(
-                request.user.profile.departments.values_list("code", flat=True)
+                request.user.profile.admin_units_1.values_list("code", flat=True)
             )
         else:
             user_departments_codes = list(
-                geomatics_models.Department.objects.filter(
+                geomatics_models.AdministrativeUnit1.objects.filter(
                     commune__in=projects.Project.on_site.filter(
                         members=request.user
                     ).values("commune")
@@ -106,19 +106,21 @@ def resource_search(request):
 
     # Determine available departments based on user role
     if check_if_advisor(request.user):
-        departments = geomatics_models.Department.objects.order_by("name").all()
+        departments = geomatics_models.AdministrativeUnit1.objects.order_by(
+            "name"
+        ).all()
     elif request.user.is_authenticated:
-        departments = geomatics_models.Department.objects.filter(
+        departments = geomatics_models.AdministrativeUnit1.objects.filter(
             commune__in=projects.Project.on_site.filter(members=request.user).values(
                 "commune"
             )
         )
     else:
-        departments = geomatics_models.Department.objects.none()
+        departments = geomatics_models.AdministrativeUnit1.objects.none()
 
     # Apply department filter from URL parameters
     if limit_areas:
-        selected_departments_qs = geomatics_models.Department.objects.filter(
+        selected_departments_qs = geomatics_models.AdministrativeUnit1.objects.filter(
             code__in=limit_areas
         )
 
@@ -156,7 +158,7 @@ def resource_search(request):
 
     # prefetch and select related must be after all filters, else they are useless
     resources = resources.select_related("category").prefetch_related(
-        "task_recommendations", "departments"
+        "task_recommendations", "admin_units_1"
     )
 
     return render(
@@ -257,12 +259,12 @@ class BaseResourceDetailView(DetailView):
             if user_projects.count():
                 user_depts = (
                     user_projects.exclude(commune=None)
-                    .values_list("commune__department", flat=True)
+                    .values_list("commune__admin_unit_1", flat=True)
                     .distinct()
                 )
                 context["contacts"] = resource.contacts.filter(
-                    Q(organization__departments__in=user_depts)
-                    | Q(organization__departments=None)
+                    Q(organization__admin_units_1__in=user_depts)
+                    | Q(organization__admin_units_1=None)
                 )
 
         if self.request.user.is_authenticated:
@@ -330,7 +332,7 @@ class DuplicateResourceView(
                     schema=old_ds_resource.schema,
                     resource=new_resource,
                 )
-                new_ds_resource.departments.set(old_ds_resource.departments.all())
+                new_ds_resource.admin_units_1.set(old_ds_resource.admin_units_1.all())
                 for old_mapping in old_ds_resource.ds_mappings.all():
                     DSMapping.objects.create(
                         ds_resource=new_ds_resource,
@@ -445,7 +447,7 @@ def resource_update(request, resource_id=None):
     has_perm_or_403(request.user, "sites.manage_resources", request.site)
 
     resource = get_object_or_404(models.Resource.on_site, pk=resource_id)
-    selected_departments = list(resource.departments.values_list("code", flat=True))
+    selected_departments = list(resource.admin_units_1.values_list("code", flat=True))
 
     categories = list(
         models.Category.on_site.values("id", "name", "color", "icon").order_by("name")
@@ -576,9 +578,9 @@ class EditResourceForm(forms.ModelForm):
         required=False,
     )
     support_orga = forms.CharField(label="Structure porteuse", required=False)
-    departments = forms.ModelMultipleChoiceField(
+    admin_units_1 = forms.ModelMultipleChoiceField(
         label="Départements concernés",
-        queryset=geomatics_models.Department.objects.all(),
+        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
         to_field_name="code",
         required=False,
     )
@@ -592,7 +594,7 @@ class EditResourceForm(forms.ModelForm):
             "summary",
             "tags",
             "category",
-            "departments",
+            "admin_units_1",
             "content",
             "support_orga",
             "contacts",

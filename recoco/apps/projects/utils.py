@@ -325,10 +325,10 @@ def is_member(user, project, allow_draft):
 # the geomatics i18n Phase 2 migration (may be dead code)
 def in_allowed_departments(user, project):
     """return true if project is in allowed departments for user"""
-    allowed = user.profile.departments.values_list("id", flat=True)
+    allowed = user.profile.admin_units_1.values_list("id", flat=True)
     if not allowed:  # empty list means full access
         return True
-    return project.commune and (project.commune.department_id in allowed)
+    return project.commune and (project.commune.admin_unit_1_id in allowed)
 
 
 def get_project_moderators(site):
@@ -354,14 +354,14 @@ def is_project_moderator_or_403(user, site):
 
 def get_regional_actors_for_project(site, project, allow_national=False):
     """Return regional actors for a given site and project"""
-    if not project.commune or not project.commune.department:
+    if not project.commune or not project.commune.admin_unit_1:
         return auth_models.User.objects.none()
 
     users = get_advisors(site)
 
-    area_filter = Q(profile__departments=project.commune.department)
+    area_filter = Q(profile__admin_units_1=project.commune.admin_unit_1)
     if allow_national:
-        area_filter = area_filter | Q(profile__departments=None)
+        area_filter = area_filter | Q(profile__admin_units_1=None)
 
     users = users.filter(area_filter)
 
@@ -370,7 +370,7 @@ def get_regional_actors_for_project(site, project, allow_national=False):
 
 def get_national_actors(site):
     """Return national actors for a given site"""
-    return get_advisors(site).filter(profile__departments=None).distinct()
+    return get_advisors(site).filter(profile__admin_units_1=None).distinct()
 
 
 def get_advisors(site):

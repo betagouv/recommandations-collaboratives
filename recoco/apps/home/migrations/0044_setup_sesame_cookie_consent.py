@@ -32,6 +32,7 @@ def unset_cookie_consent(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("home", "0043_alter_userprofile_managers"),
+        ("cookie_consent", "0004_cookie_natural_key"),
     ]
 
     operations = [migrations.RunPython(set_cookie_consent, unset_cookie_consent)]

@@ -124,20 +124,20 @@ def test_resource_list_contains_only_resource_with_category(request, client):
 @pytest.mark.django_db
 def test_resource_list_contains_only_resource_with_area(request, client):
     current_site = get_current_site(request)
-    departments = Recipe(geomatics.Department).make(_quantity=3)
+    departments = Recipe(geomatics.AdministrativeUnit1).make(_quantity=3)
     resource1 = Recipe(
         models.Resource,
         sites=[current_site],
         title="selected resource",
         status=models.Resource.PUBLISHED,
-        departments=departments[1:],
+        admin_units_1=departments[1:],
     ).make()
     resource2 = Recipe(
         models.Resource,
         sites=[current_site],
         title="unselected resource",
         status=models.Resource.PUBLISHED,
-        departments=departments[:1],
+        admin_units_1=departments[:1],
     ).make()
     resource_national = Recipe(
         models.Resource,
@@ -155,7 +155,7 @@ def test_resource_list_contains_only_resource_with_area(request, client):
             projects_models.Project,
             sites=[current_site],
             projectmember_set=[membership],
-            commune__department=departments[1],
+            commune__admin_unit_1=departments[1],
         ).make()
         response = client.get(url)
     detail_url = reverse("resources-resource-detail", args=[resource1.id])
@@ -375,14 +375,14 @@ def test_duplication_creates_new_ds_resource_mapping(request, client, current_si
         created_by=baker.make(User),
         category=baker.make(resources_models.Category),
     ).make()
-    dep = Recipe(geomatics.Department).make()
+    dep = Recipe(geomatics.AdministrativeUnit1).make()
     ds_resource = Recipe(
         ds_models.DSResource,
         name="initial_name",
         schema='{"field": "this is a json"}',
         resource=old_resource,
     ).make()
-    ds_resource.departments.set([dep])
+    ds_resource.admin_units_1.set([dep])
     ds_mapping = Recipe(
         ds_models.DSMapping,
         ds_resource=ds_resource,
@@ -413,8 +413,8 @@ def test_duplication_creates_new_ds_resource_mapping(request, client, current_si
         assert new_ds_resource is not None
         assert new_ds_resource.schema == ds_resource.schema
         assert ds_resource.name in new_ds_resource.name
-        assert set(new_ds_resource.departments.all()) == set(
-            ds_resource.departments.all()
+        assert set(new_ds_resource.admin_units_1.all()) == set(
+            ds_resource.admin_units_1.all()
         )
 
         assert (
@@ -625,28 +625,22 @@ def test_resource_detail_contacts_to_display(request, client):
 
 @pytest.mark.django_db
 def test_resource_detail_contacts_limited_to_project_department(
-    request, client, department_01, department_with_id_1
+    client, current_site, make_project, department_01, department_with_id_1
 ):
-    site = get_current_site(request)
     local_contact = baker.make(
-        Contact, site=site, organization__departments=[department_01]
+        Contact, site=current_site, organization__admin_units_1=[department_01]
     )
     other_contact = baker.make(
-        Contact, site=site, organization__departments=[department_with_id_1]
+        Contact, site=current_site, organization__admin_units_1=[department_with_id_1]
     )
     resource = baker.make(
         models.Resource,
-        sites=[site],
+        sites=[current_site],
         status=models.Resource.PUBLISHED,
         contacts=[local_contact, other_contact],
     )
     membership = baker.make(projects_models.ProjectMember)
-    baker.make(
-        projects_models.Project,
-        sites=[site],
-        projectmember_set=[membership],
-        commune__department=department_01,
-    )
+    make_project(projectmember_set=[membership], commune__admin_unit_1=department_01)
 
     with login(client, user=membership.member):
         response = client.get(reverse("resources-resource-detail", args=[resource.id]))
@@ -726,12 +720,12 @@ def test_create_new_resource_and_redirect(request, client):
 def test_create_resource_selects_departments_by_code(
     client, current_site, department_01, department_with_id_1
 ):
-    corse = baker.make(geomatics.Department, id=3, code="2A")
+    corse = baker.make(geomatics.AdministrativeUnit1, id=3, code="2A")
     data = {
         "title": "a title",
         "status": 0,
         "content": "this is some content",
-        "departments": ["01", "2A"],
+        "admin_units_1": ["01", "2A"],
     }
 
     with login(client, groups=["example_com_staff"]):
@@ -739,7 +733,7 @@ def test_create_resource_selects_departments_by_code(
 
     assert response.status_code == 302
     resource = models.Resource.on_site.get()
-    assert set(resource.departments.all()) == {department_01, corse}
+    assert set(resource.admin_units_1.all()) == {department_01, corse}
 
 
 ########################################################################

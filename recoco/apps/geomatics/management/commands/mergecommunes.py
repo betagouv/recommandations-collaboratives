@@ -95,6 +95,13 @@ def dept_code_from_insee(insee):
     return insee[:2]
 
 
+def french_communes():
+    """Belgian INS codes also have 5 digits: only look codes up in France."""
+    return geomatics_models.Commune.objects.filter(
+        admin_unit_1__admin_unit_0__country="FR"
+    )
+
+
 def merge_communes(filename, dry_run, stdout):
     mappings = {}  # old_insee -> (new_insee, new_postal, new_name)
     with open(filename, newline="", encoding="utf-8") as f:
@@ -122,9 +129,7 @@ def merge_communes(filename, dry_run, stdout):
         seen_new_insee.add(new_insee)
 
         if not new_postal:
-            old_commune = geomatics_models.Commune.objects.filter(
-                insee=old_insee
-            ).first()
+            old_commune = french_communes().filter(insee=old_insee).first()
             if old_commune:
                 new_postal = old_commune.postal
                 stdout.write(
@@ -140,18 +145,20 @@ def merge_communes(filename, dry_run, stdout):
                 continue
 
         dept_code = dept_code_from_insee(new_insee)
+        # shortcut: France-only data source, take the country from the
+        # input when another country is loaded
         try:
-            dept = geomatics_models.Department.objects.get(code=dept_code)
-        except geomatics_models.Department.DoesNotExist:
+            dept = geomatics_models.AdministrativeUnit1.objects.get(
+                code=dept_code, admin_unit_0__country__code="FR"
+            )
+        except geomatics_models.AdministrativeUnit1.DoesNotExist:
             stdout.write(
                 f"WARNING: department {dept_code} not found for commune {new_insee}, skipping"
             )
             warned += 1
             continue
 
-        existing = geomatics_models.Commune.objects.filter(
-            insee=new_insee, postal=new_postal
-        ).first()
+        existing = french_communes().filter(insee=new_insee, postal=new_postal).first()
         if existing:
             if existing.name != new_name:
                 stdout.write(
@@ -172,17 +179,19 @@ def merge_communes(filename, dry_run, stdout):
                     insee=new_insee,
                     postal=new_postal,
                     name=new_name,
-                    department=dept,
+                    admin_unit_1=dept,
                 )
             created += 1
 
     # Pass 2: update project commune references from old INSEE to new
     for old_insee, (new_insee, _, _) in mappings.items():
-        projects = project_models.Project.objects.filter(commune__insee=old_insee)
+        projects = project_models.Project.objects.filter(
+            commune__in=french_communes().filter(insee=old_insee)
+        )
         if not projects.exists():
             continue
 
-        new_commune = geomatics_models.Commune.objects.filter(insee=new_insee).first()
+        new_commune = french_communes().filter(insee=new_insee).first()
         if not new_commune:
             stdout.write(
                 f"WARNING: new commune {new_insee} not found, cannot update projects on {old_insee}"
@@ -208,7 +217,7 @@ def merge_communes(filename, dry_run, stdout):
         # Prevent from deleting Communes that were merged with themselves
         if old_insee == new_insee:
             continue
-        for old_commune in geomatics_models.Commune.objects.filter(insee=old_insee):
+        for old_commune in french_communes().filter(insee=old_insee):
             if not project_models.Project.objects.filter(commune=old_commune).exists():
                 stdout.write(
                     f"{'[DRY RUN] Would delete' if dry_run else 'Deleting'} "
