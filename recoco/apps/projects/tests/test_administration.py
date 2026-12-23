@@ -95,12 +95,20 @@ def test_project_update_when_missing_commune(request, client):
 
 
 @pytest.mark.django_db
-def test_project_update_commune(request, client):
+def test_project_update_commune(request, client, site_country):
     old_commune = Recipe(
-        geomatics.Commune, name="old town", postal="12345", insee="1234"
+        geomatics.Commune,
+        name="old town",
+        postal="12345",
+        insee="1234",
+        admin_unit_1__admin_unit_0__country=site_country,
     ).make()
     new_commune = Recipe(
-        geomatics.Commune, name="new town", postal="7890", insee="789"
+        geomatics.Commune,
+        name="new town",
+        postal="7890",
+        insee="789",
+        admin_unit_1__admin_unit_0__country=site_country,
     ).make()
     project = Recipe(
         models.Project, sites=[get_current_site(request)], commune=old_commune

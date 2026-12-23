@@ -6,7 +6,10 @@ from markdownx.fields import MarkdownxFormField
 from taggit.forms import TagField, TagWidget
 
 from recoco.apps.addressbook import models as addressbook_models
-from recoco.apps.geomatics import models as geomatics_models
+from recoco.apps.geomatics.forms import (
+    AdministrativeUnit1CodesField,
+    AdministrativeUnits1ModelFormMixin,
+)
 from recoco.apps.home import models as home_models
 
 from . import models
@@ -112,14 +115,10 @@ class CRMProfileForm(forms.ModelForm):
         ]
 
 
-class CRMOrganizationForm(forms.ModelForm):
+class CRMOrganizationForm(AdministrativeUnits1ModelFormMixin, forms.ModelForm):
     """Update an organization"""
 
-    admin_units_1 = forms.ModelMultipleChoiceField(
-        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
-        to_field_name="code",
-        required=False,
-    )
+    admin_units_1 = AdministrativeUnit1CodesField(required=False)
 
     class Meta:
         model = addressbook_models.Organization
@@ -140,14 +139,10 @@ class CRMOrganizationMergeForm(forms.Form):
     org_ids = forms.MultipleChoiceField()
 
 
-class CRMAdvisorForm(forms.ModelForm):
+class CRMAdvisorForm(AdministrativeUnits1ModelFormMixin, forms.ModelForm):
     """Update an advisor profile department list"""
 
-    admin_units_1 = forms.ModelMultipleChoiceField(
-        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
-        to_field_name="code",
-        required=False,
-    )
+    admin_units_1 = AdministrativeUnit1CodesField(required=False)
 
     class Meta:
         model = home_models.UserProfile

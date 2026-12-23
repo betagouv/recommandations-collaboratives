@@ -7,7 +7,7 @@ from model_bakery import baker
 
 from recoco.utils import login
 
-from ...geomatics.models import AdministrativeUnit1
+from ...geomatics.models import AdministrativeUnit1, Country
 from ..models import Contact, Organization
 
 
@@ -162,11 +162,20 @@ def test_organization_start_with_filter(
 )
 @pytest.mark.django_db
 def test_organization_department(
-    api_client, staff_user, current_site, query_params, expected_result
+    api_client, staff_user, current_site, site_country, query_params, expected_result
 ):
-    dept_corusant = baker.make(AdministrativeUnit1, code=33, name="Corusant")
-    dept_yavin = baker.make(AdministrativeUnit1, code=14, name="Yavin")
-    dept_tatoine = baker.make(AdministrativeUnit1, code=31, name="Tatoine")
+    dept_corusant = baker.make(
+        AdministrativeUnit1,
+        code=33,
+        name="Corusant",
+        admin_unit_0__country=site_country,
+    )
+    dept_yavin = baker.make(
+        AdministrativeUnit1, code=14, name="Yavin", admin_unit_0__country=site_country
+    )
+    dept_tatoine = baker.make(
+        AdministrativeUnit1, code=31, name="Tatoine", admin_unit_0__country=site_country
+    )
 
     jedi_organization = baker.make(
         Organization, name="Conseil des Jedi", sites=[current_site]
@@ -489,3 +498,44 @@ class TestInputContactSearch:
             ]
             assert ids[0] == z_contact.id
             assert ids[1] == a_contact.id
+
+
+@pytest.mark.django_db
+def test_organization_department_ignores_other_country_with_same_code(
+    api_client, staff_user, current_site, site_country
+):
+    fr_unit = baker.make(
+        AdministrativeUnit1, code="01", admin_unit_0__country=site_country
+    )
+    be_unit = baker.make(
+        AdministrativeUnit1,
+        code="01",
+        admin_unit_0__country=baker.make(Country, code="BE"),
+    )
+
+    fr_organization = baker.make(Organization, name="Ain", sites=[current_site])
+    fr_organization.admin_units_1.add(fr_unit)
+    baker.make(
+        Contact,
+        first_name="francais",
+        organization=fr_organization,
+        site=current_site,
+    )
+
+    be_organization = baker.make(Organization, name="Brabant", sites=[current_site])
+    be_organization.admin_units_1.add(be_unit)
+    baker.make(
+        Contact,
+        first_name="belge",
+        organization=be_organization,
+        site=current_site,
+    )
+
+    api_client.force_authenticate(staff_user)
+    response = api_client.get(
+        f"{reverse('api-addressbook-contact-list')}?admin_units_1=01"
+    )
+    assert response.status_code == 200
+    assert [contact["first_name"] for contact in response.data["results"]] == [
+        "francais"
+    ]

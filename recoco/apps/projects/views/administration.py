@@ -136,7 +136,7 @@ def project_administration(request, project_id):
             instance = form.save(commit=False)
 
             try:
-                commune = geomatics_models.Commune.objects.get(
+                commune = geomatics_models.Commune.on_site.get(
                     insee=form.cleaned_data["insee"]
                 )
                 instance.commune = commune

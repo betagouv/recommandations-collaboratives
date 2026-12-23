@@ -154,7 +154,7 @@ class ProjectManager(models.Manager):
         """Return only project with commune in department scope (empty=full)"""
         result = queryset.exclude(commune=None)
         if departments:
-            result = result.filter(commune__admin_unit_1__code__in=departments)
+            result = result.filter(commune__admin_unit_1__in=departments)
         return result
 
     def for_user(self, user):
@@ -171,9 +171,7 @@ class ProjectManager(models.Manager):
 
         # Reduce scope of projects for regional actors to their area
         if check_if_advisor(user):
-            actor_departments = user.profile.admin_units_1.values_list(
-                "code", flat=True
-            )
+            actor_departments = user.profile.admin_units_1.all()
             projects = self._filter_by_departments(projects, actor_departments)
             projects = projects.exclude(
                 project_sites__status="DRAFT", project_sites__site=site

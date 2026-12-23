@@ -22,6 +22,7 @@ from model_bakery.recipe import Recipe
 from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 from reversion.models import Version
 
+from recoco.apps.addressbook import models as addressbook_models
 from recoco.apps.addressbook.models import Contact
 from recoco.apps.demarches_simplifiees import models as ds_models
 from recoco.apps.geomatics import models as geomatics
@@ -122,9 +123,11 @@ def test_resource_list_contains_only_resource_with_category(request, client):
 
 
 @pytest.mark.django_db
-def test_resource_list_contains_only_resource_with_area(request, client):
+def test_resource_list_contains_only_resource_with_area(request, client, site_country):
     current_site = get_current_site(request)
-    departments = Recipe(geomatics.AdministrativeUnit1).make(_quantity=3)
+    departments = Recipe(
+        geomatics.AdministrativeUnit1, admin_unit_0__country=site_country
+    ).make(_quantity=3)
     resource1 = Recipe(
         models.Resource,
         sites=[current_site],
@@ -786,6 +789,156 @@ def test_update_resource_not_available_across_sites(request, client):
         response = client.get(url)
 
     assert response.status_code == 404
+
+
+@pytest.mark.resource_update
+@pytest.mark.django_db
+def test_update_resource_with_department_codes(request, client, site_country):
+    """Departments are posted as codes ("33", "2A"), not PKs."""
+    current_site = get_current_site(request)
+    dept_33 = baker.make(
+        geomatics.AdministrativeUnit1,
+        id=37,
+        code="33",
+        admin_unit_0__country=site_country,
+    )
+    baker.make(
+        geomatics.AdministrativeUnit1,
+        id=33,
+        code="37",
+        admin_unit_0__country=site_country,
+    )
+    dept_2a = baker.make(
+        geomatics.AdministrativeUnit1, code="2A", admin_unit_0__country=site_country
+    )
+    resource = baker.make(
+        models.Resource, sites=[current_site], status=models.Resource.PUBLISHED
+    )
+
+    url = reverse("resources-resource-update", args=[resource.id])
+    data = {
+        "title": "a title",
+        "subtitle": "a sub title",
+        "status": 0,
+        "summary": "a summary",
+        "tags": "#tag",
+        "content": "this is some updated content",
+        "support_orga": "New Big Brother",
+        "admin_units_1": ["33", "2A"],
+    }
+
+    with login(client, groups=["example_com_staff"]):
+        response = client.post(url, data=data)
+
+    assert response.status_code == 302
+    assert set(resource.admin_units_1.all()) == {dept_33, dept_2a}
+
+
+@pytest.mark.resource_update
+@pytest.mark.django_db
+def test_update_resource_picks_site_country_unit_and_keeps_foreign_one(
+    request, client, site_country
+):
+    current_site = get_current_site(request)
+    be_country = baker.make(geomatics.Country, code="BE", name="Belgique")
+    fr_unit = baker.make(
+        geomatics.AdministrativeUnit1, code="01", admin_unit_0__country=site_country
+    )
+    be_unit = baker.make(
+        geomatics.AdministrativeUnit1, code="01", admin_unit_0__country=be_country
+    )
+    resource = baker.make(
+        models.Resource,
+        sites=[current_site],
+        status=models.Resource.PUBLISHED,
+        admin_units_1=[be_unit],
+    )
+
+    url = reverse("resources-resource-update", args=[resource.id])
+    data = {
+        "title": "a title",
+        "status": 0,
+        "content": "this is some updated content",
+        "admin_units_1": ["01"],
+    }
+
+    with login(client, groups=["example_com_staff"]):
+        response = client.post(url, data=data)
+
+    assert response.status_code == 302
+    assert set(resource.admin_units_1.all()) == {fr_unit, be_unit}
+
+
+@pytest.mark.django_db
+def test_resource_search_limit_area_ignores_other_country_code(
+    request, client, site_country
+):
+    current_site = get_current_site(request)
+    be_country = baker.make(geomatics.Country, code="BE", name="Belgique")
+    fr_unit = baker.make(
+        geomatics.AdministrativeUnit1, code="01", admin_unit_0__country=site_country
+    )
+    be_unit = baker.make(
+        geomatics.AdministrativeUnit1, code="01", admin_unit_0__country=be_country
+    )
+    resource_fr = Recipe(
+        models.Resource,
+        sites=[current_site],
+        status=models.Resource.PUBLISHED,
+        admin_units_1=[fr_unit],
+    ).make()
+    resource_be = Recipe(
+        models.Resource,
+        sites=[current_site],
+        status=models.Resource.PUBLISHED,
+        admin_units_1=[be_unit],
+    ).make()
+    resource_national = Recipe(
+        models.Resource, sites=[current_site], status=models.Resource.PUBLISHED
+    ).make()
+
+    url = f"{reverse('resources-resource-search')}?limit_area=01"
+    response = client.get(url)
+
+    assertContains(
+        response, reverse("resources-resource-detail", args=[resource_fr.id])
+    )
+    assertContains(
+        response, reverse("resources-resource-detail", args=[resource_national.id])
+    )
+    assertNotContains(
+        response, reverse("resources-resource-detail", args=[resource_be.id])
+    )
+
+
+@pytest.mark.django_db
+def test_resource_detail_contacts_filtered_by_department_code(request, client):
+    """Local contacts are matched on the project's department code, not id."""
+    site = get_current_site(request)
+    dept_wrong = baker.make(geomatics.AdministrativeUnit1, id=33, code="37")
+    dept_expected = baker.make(geomatics.AdministrativeUnit1, id=37, code="33")
+    resource = Recipe(
+        models.Resource, sites=[site], status=models.Resource.PUBLISHED
+    ).make()
+    org_wrong = baker.make(addressbook_models.Organization, admin_units_1=[dept_wrong])
+    org_expected = baker.make(
+        addressbook_models.Organization, admin_units_1=[dept_expected]
+    )
+    contact_wrong = baker.make(Contact, site=site, organization=org_wrong)
+    contact_expected = baker.make(Contact, site=site, organization=org_expected)
+    resource.contacts.set([contact_wrong, contact_expected])
+
+    membership = Recipe(projects_models.ProjectMember).make()
+    with login(client, user=membership.member):
+        Recipe(
+            projects_models.Project,
+            sites=[site],
+            projectmember_set=[membership],
+            commune__admin_unit_1=dept_expected,
+        ).make()
+        response = client.get(reverse("resources-resource-detail", args=[resource.id]))
+
+    assert list(response.context["contacts"]) == [contact_expected]
 
 
 @pytest.mark.resource_update
@@ -1741,3 +1894,33 @@ def test_non_public_resources_feed_not_found(client, current_site):
 
 
 # eof
+
+
+@pytest.mark.resource_update
+@pytest.mark.django_db
+def test_resource_update_page_does_not_preselect_foreign_unit(
+    client, current_site, units_01
+):
+    fr_unit, be_unit = units_01
+    resource = baker.make(
+        models.Resource, sites=[current_site], admin_units_1=[be_unit]
+    )
+
+    with login(client, groups=["example_com_staff"]):
+        response = client.get(reverse("resources-resource-update", args=[resource.id]))
+
+    assert response.context["selected_departments"] == []
+
+
+@pytest.mark.django_db
+def test_resource_search_shortcut_ignores_advisor_foreign_units(
+    client, current_site, units_01
+):
+    fr_unit, be_unit = units_01
+
+    with login(client, groups=["example_com_advisor"]) as user:
+        user.profile.admin_units_1.add(be_unit)
+        response = client.get(reverse("resources-resource-search"))
+
+    assert response.context["user_departments_codes"] == []
+    assert response.context["limit_areas"] == []

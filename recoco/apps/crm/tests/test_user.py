@@ -236,11 +236,21 @@ def test_crm_user_list_filters_on_other_role(request, client):
 
 
 @pytest.mark.django_db
-def test_crm_user_list_filters_on_departments(request, client):
+def test_crm_user_list_filters_on_departments(request, client, site_country):
     site = get_current_site(request)
 
-    dpt_nord = baker.make(geomatics.AdministrativeUnit1, code="59", name="Nord")
-    dpt_allier = baker.make(geomatics.AdministrativeUnit1, code="03", name="Allier")
+    dpt_nord = baker.make(
+        geomatics.AdministrativeUnit1,
+        code="59",
+        name="Nord",
+        admin_unit_0__country=site_country,
+    )
+    dpt_allier = baker.make(
+        geomatics.AdministrativeUnit1,
+        code="03",
+        name="Allier",
+        admin_unit_0__country=site_country,
+    )
 
     user_a = baker.make(auth_models.User)
     user_a.profile.sites.add(site)
@@ -769,10 +779,12 @@ def test_crm_user_set_advisor_page_with_permission(request, client):
 
 
 @pytest.mark.django_db
-def test_crm_user_set_advisor_processing(request, client):
+def test_crm_user_set_advisor_processing(request, client, site_country):
     site = get_current_site(request)
 
-    departments = baker.make(geomatics.AdministrativeUnit1, _quantity=4)
+    departments = baker.make(
+        geomatics.AdministrativeUnit1, _quantity=4, admin_unit_0__country=site_country
+    )
 
     end_user = baker.make(auth_models.User)
     end_user.profile.sites.add(site)
@@ -834,10 +846,41 @@ def test_crm_user_unset_advisor_page_with_permission(request, client):
 
 
 @pytest.mark.django_db
-def test_crm_user_unset_advisor_processing(request, client):
+def test_crm_user_set_advisor_keeps_units_of_other_country(
+    request, client, site_country
+):
     site = get_current_site(request)
 
-    departments = baker.make(geomatics.AdministrativeUnit1, _quantity=2)
+    be_department = baker.make(
+        geomatics.AdministrativeUnit1,
+        code="01",
+        admin_unit_0__country=baker.make(geomatics.Country, code="BE"),
+    )
+    department = baker.make(
+        geomatics.AdministrativeUnit1, code="02", admin_unit_0__country=site_country
+    )
+
+    end_user = baker.make(auth_models.User)
+    end_user.profile.sites.add(site)
+    end_user.profile.admin_units_1.add(be_department)
+
+    url = reverse("crm-user-set-advisor", args=[end_user.id])
+
+    with login(client) as user:
+        assign_perm("use_crm", user, site)
+        response = client.post(url, data={"admin_units_1": ["02"]})
+
+    assert response.status_code == 302
+    assert set(end_user.profile.admin_units_1.all()) == {be_department, department}
+
+
+@pytest.mark.django_db
+def test_crm_user_unset_advisor_processing(request, client, site_country):
+    site = get_current_site(request)
+
+    departments = baker.make(
+        geomatics.AdministrativeUnit1, _quantity=2, admin_unit_0__country=site_country
+    )
 
     end_user = baker.make(auth_models.User)
     end_user.profile.sites.add(site)
@@ -1129,3 +1172,20 @@ def test_crm_user_details_offers_changes_on_a_human(client, current_site, staff_
 
     assertContains(response, reverse("crm-user-update", args=[human.id]))
     assertContains(response, reverse("crm-user-reactivate", args=[human.id]))
+
+
+@pytest.mark.django_db
+def test_crm_user_unset_advisor_keeps_units_of_other_country(request, client, units_01):
+    site = get_current_site(request)
+    fr_unit, be_unit = units_01
+
+    end_user = baker.make(auth_models.User)
+    end_user.profile.sites.add(site)
+    end_user.profile.admin_units_1.set([fr_unit, be_unit])
+
+    with login(client) as user:
+        assign_perm("use_crm", user, site)
+        response = client.post(reverse("crm-user-unset-advisor", args=[end_user.id]))
+
+    assert response.status_code == 302
+    assert list(end_user.profile.admin_units_1.all()) == [be_unit]

@@ -347,7 +347,7 @@ def advisor_access_request_view(request: HttpRequest) -> HttpResponse:
 
     departments = [
         {"name": d.name, "code": d.code}
-        for d in AdministrativeUnit1.objects.exclude(code="").order_by("code")
+        for d in AdministrativeUnit1.on_site.exclude(code="").order_by("code")
     ]
 
     selected_departments = (
@@ -466,7 +466,7 @@ def advisor_access_request_moderator_view(
 
     departments = [
         {"name": d.name, "code": d.code}
-        for d in AdministrativeUnit1.objects.exclude(code="").order_by("code")
+        for d in AdministrativeUnit1.on_site.exclude(code="").order_by("code")
     ]
 
     selected_departments = [

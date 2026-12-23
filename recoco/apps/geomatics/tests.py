@@ -11,22 +11,35 @@ import io
 from unittest.mock import mock_open, patch
 
 import pytest
+from django import forms
+from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import models as auth_models
+from django.contrib.sites.models import Site
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError
 from django.urls import reverse
 from model_bakery import baker
 
+from recoco.apps.addressbook import models as addressbook_models
 from recoco.apps.geomatics.management.commands.loadcommunes import (
     get_department,
     get_france,
     get_region,
 )
 from recoco.apps.geomatics.management.commands.mergecommunes import merge_communes
+from recoco.apps.home.models import SiteConfiguration
 from recoco.apps.projects import models as project_models
 
 from . import models
+from .fixtures import seed_geographic_configurations
+from .forms import (
+    AdministrativeUnit1CodesField,
+    AdministrativeUnits1FormMixin,
+    keep_other_countries,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -169,19 +182,6 @@ def make_merge_csv(*rows):
     for old, new, postal in rows:
         lines += f"AVRIL 2016,{new},Commune Nouvelle,{old},Commune Déléguée,{postal}\n"
     return lines
-
-
-@pytest.fixture
-def dept_39(db):
-    region = baker.make(
-        models.AdministrativeUnit0,
-        code="84",
-        name="Bourgogne-Franche-Comté",
-        country=get_france(),
-    )
-    return baker.make(
-        models.AdministrativeUnit1, code="39", name="Jura", admin_unit_0=region
-    )
 
 
 # --- Pass 1: create / rename new communes ---
@@ -438,4 +438,289 @@ def test_logged_in_user_can_access_geomatics_rest_endpoint(api_client, url_name)
     assert response.status_code == 200
 
 
+##### Country on site ######
+
+
+class AdministrativeUnitsForm(AdministrativeUnits1FormMixin, forms.Form):
+    admin_units_1 = AdministrativeUnit1CodesField(required=False)
+
+
+@pytest.mark.django_db
+def test_on_site_units_follow_the_current_site(units_01, be_site):
+    fr, be = units_01
+    assert list(models.AdministrativeUnit1.on_site.filter(code="01")) == [fr]
+    with settings.SITE_ID.override(be_site.pk):
+        assert list(models.AdministrativeUnit1.on_site.filter(code="01")) == [be]
+
+
+@pytest.mark.django_db
+def test_on_site_is_empty_without_site_configuration(units_01):
+    other_site = baker.make(Site)
+    with settings.SITE_ID.override(other_site.pk):
+        assert not models.AdministrativeUnit1.on_site.exists()
+
+
+@pytest.mark.django_db
+def test_codes_field_resolves_in_each_sites_country(units_01, be_site):
+    fr, be = units_01
+    form = AdministrativeUnitsForm(data={"admin_units_1": ["01"]})
+    assert form.is_valid()
+    assert list(form.cleaned_data["admin_units_1"]) == [fr]
+
+    with settings.SITE_ID.override(be_site.pk):
+        form = AdministrativeUnitsForm(data={"admin_units_1": ["01"]})
+        assert form.is_valid()
+        assert list(form.cleaned_data["admin_units_1"]) == [be]
+
+
+@pytest.mark.django_db
+def test_admin_units_1_detail_returns_current_sites_unit(api_client, units_01):
+    fr, _ = units_01
+    url = reverse("admin-units-1-detail", args=["01"])
+    assert api_client.get(url).json()["name"] == fr.name
+
+
+@pytest.mark.django_db
+def test_keep_other_countries_keeps_foreign_unit_and_drops_deselected_local(units_01):
+    fr, be = units_01
+    organization = baker.make(addressbook_models.Organization)
+    organization.admin_units_1.set([fr, be])
+    assert keep_other_countries([], organization) == [be]
+
+
+@pytest.mark.django_db
+def test_on_site_regions_follow_the_current_site(units_01, be_site):
+    fr, be = units_01
+    assert list(models.AdministrativeUnit0.on_site.all()) == [fr.admin_unit_0]
+    with settings.SITE_ID.override(be_site.pk):
+        assert list(models.AdministrativeUnit0.on_site.all()) == [be.admin_unit_0]
+
+
+@pytest.mark.django_db
+def test_on_site_communes_follow_the_current_site(communes_01, be_site):
+    fr, be = communes_01
+    assert list(models.Commune.on_site.all()) == [fr]
+    with settings.SITE_ID.override(be_site.pk):
+        assert list(models.Commune.on_site.all()) == [be]
+
+
+@pytest.mark.django_db
+def test_on_site_countries_follow_the_current_site(site_country, be_site):
+    assert list(models.Country.on_site.all()) == [site_country]
+    with settings.SITE_ID.override(be_site.pk):
+        assert [c.code for c in models.Country.on_site.all()] == ["BE"]
+
+
+@pytest.mark.django_db
+def test_commune_on_site_is_a_single_query(communes_01, django_assert_num_queries):
+    with django_assert_num_queries(1):
+        list(models.Commune.on_site.all())
+
+
+@pytest.mark.django_db
+def test_on_site_is_empty_without_site_configuration_for_regions_and_communes(
+    communes_01,
+):
+    with settings.SITE_ID.override(baker.make(Site).pk):
+        assert not models.AdministrativeUnit0.on_site.exists()
+        assert not models.Commune.on_site.exists()
+
+
+@pytest.mark.django_db
+def test_commune_lookups_resolve_in_the_current_sites_country(communes_01, be_site):
+    fr, be = communes_01
+    assert models.Commune.get_by_insee_code("01001") == fr
+    assert models.Commune.get_by_postal_code("01400") == fr
+    assert models.Commune.get_by_postal_code("01401") is None
+    with settings.SITE_ID.override(be_site.pk):
+        assert models.Commune.get_by_insee_code("01001") == be
+        assert models.Commune.get_by_postal_code("01401") == be
+        assert models.Commune.get_by_postal_code("01400") is None
+
+
+@pytest.mark.django_db
+def test_commune_endpoint_lists_only_current_sites_communes(api_client, communes_01):
+    fr, _ = communes_01
+    response = api_client.get(reverse("communes-list"))
+    assert [c["insee"] for c in response.json()] == [fr.insee]
+    assert [c["postal"] for c in response.json()] == [fr.postal]
+
+
+@pytest.mark.django_db
+def test_unit_code_already_used_in_the_country_is_rejected(units_01):
+    fr, _ = units_01
+    other_region = baker.make(
+        models.AdministrativeUnit0, country=fr.admin_unit_0.country
+    )
+    duplicate = models.AdministrativeUnit1(
+        admin_unit_0=other_region, code="01", name="Autre"
+    )
+    with pytest.raises(ValidationError) as error:
+        duplicate.clean()
+    assert "code" in error.value.message_dict
+
+
+@pytest.mark.django_db
+def test_unit_code_is_accepted_when_only_another_country_uses_it(units_01):
+    fr, be = units_01
+    fr.clean()
+    be.clean()
+
+
+@pytest.mark.django_db
+def test_load_file_does_not_reuse_a_foreign_unit_with_the_same_code(units_01):
+    _, be = units_01
+    with patch("builtins.open", mock_open(read_data=CSV)):
+        call_command("loadcommunes", "communes.csv")
+    commune = models.Commune.objects.get(insee="01001")
+    assert commune.admin_unit_1 != be
+    assert commune.admin_unit_1.admin_unit_0.country.code == "FR"
+    assert models.AdministrativeUnit1.objects.filter(code="01").count() == 2
+
+
 # eof
+
+
+@pytest.mark.django_db
+def test_codes_field_does_not_render_foreign_unit_as_local_one(units_01):
+    fr, be = units_01
+    field = AdministrativeUnitsForm().fields["admin_units_1"]
+    assert field.prepare_value([be]) == []
+    assert field.prepare_value([fr, be]) == ["01"]
+
+
+##### Geographic configuration ######
+WALLONIA = {
+    "code": "WA",
+    "name": "Wallonie",
+    "locale": "fr_BE",
+    "country": {"code": "BE", "name": "Belgique"},
+    "admin_unit_0": {"label": "Région"},
+    "admin_unit_1": {
+        "label": "Province",
+        "all_label": "Toutes les provinces",
+        "mine_label": "Mes provinces",
+        "none_label": "Aucune province",
+    },
+    "commune": {"label": "Commune", "code_label": "Code INS"},
+    "postcode": {"label": "Code postal", "length": 4},
+    "map": {
+        "geocoder": "icar",
+        "geocoding_url": "https://geoservices.wallonie.be/geocodeWS/geocode",
+        "service_url": settings.LEAFLET_CONFIG["TILES"][0][1],
+        "center": {"lat": 50.3149, "long": 5.0085},
+    },
+}
+
+
+@pytest.mark.django_db
+def test_seed_creates_french_and_walloon_configurations():
+    models.GeographicConfiguration.objects.all().delete()
+    seed_geographic_configurations(apps, None)
+    seed_geographic_configurations(apps, None)
+    assert models.GeographicConfiguration.objects.get(code="WA").as_dict() == WALLONIA
+    assert models.GeographicConfiguration.objects.get(code="FR").country_id == "FR"
+    assert models.GeographicConfiguration.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_site_configuration_defaults_to_french_configuration(site_country):
+    site_config = baker.make(SiteConfiguration, site=baker.make(Site))
+    assert site_config.geographic_configuration_id == "FR"
+
+
+@pytest.mark.django_db
+def test_as_dict_returns_the_expected_structure(wallonia):
+    assert wallonia.as_dict() == WALLONIA
+
+
+@pytest.mark.django_db
+def test_two_sites_can_share_a_configuration(site_country, be_site):
+    other = baker.make(Site)
+    baker.make(SiteConfiguration, site=other, geographic_configuration_id="WA")
+    assert be_site.configuration.geographic_configuration_id == "WA"
+    assert other.configuration.geographic_configuration_id == "WA"
+    assert (
+        SiteConfiguration.objects.filter(geographic_configuration_id="WA").count() == 2
+    )
+
+
+@pytest.mark.django_db
+def test_on_site_does_not_duplicate_units_of_a_country_with_two_configurations(
+    units_01, be_site, wallonia
+):
+    baker.make(
+        models.GeographicConfiguration,
+        code="FL",
+        name="Flandre",
+        country=wallonia.country,
+        locale="nl_BE",
+        geocoder="icar",
+        postcode_length=4,
+        map_latitude=51,
+        map_longitude=4,
+    )
+    with settings.SITE_ID.override(be_site.pk):
+        assert models.AdministrativeUnit1.on_site.filter(code="01").count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("locale", ["fr", "fr_be", "FR_FR", "fr-FR", "fr_FRA"])
+def test_invalid_locale_is_rejected(wallonia, locale):
+    wallonia.locale = locale
+    with pytest.raises(ValidationError) as error:
+        wallonia.full_clean()
+    assert "locale" in error.value.message_dict
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("length", [0, 6])
+def test_postcode_length_is_limited_to_commune_postal_size(wallonia, length):
+    wallonia.postcode_length = length
+    with pytest.raises(ValidationError) as error:
+        wallonia.full_clean()
+    assert "postcode_length" in error.value.message_dict
+
+
+@pytest.mark.django_db
+def test_get_cached_reads_the_database_once(wallonia, django_assert_num_queries):
+    assert models.GeographicConfiguration.get_cached("WA") == WALLONIA
+    with django_assert_num_queries(0):
+        assert models.GeographicConfiguration.get_cached("WA") == WALLONIA
+
+
+@pytest.mark.django_db
+def test_saving_a_configuration_refreshes_the_cache(
+    wallonia, django_capture_on_commit_callbacks
+):
+    models.GeographicConfiguration.get_cached("WA")
+    with django_capture_on_commit_callbacks(execute=True):
+        wallonia.admin_unit_1_label = "Province wallonne"
+        wallonia.save()
+    cached = models.GeographicConfiguration.get_cached("WA")
+    assert cached["admin_unit_1"]["label"] == "Province wallonne"
+
+
+@pytest.mark.django_db
+def test_renaming_the_country_refreshes_the_cache(
+    wallonia, django_capture_on_commit_callbacks
+):
+    models.GeographicConfiguration.get_cached("WA")
+    with django_capture_on_commit_callbacks(execute=True):
+        wallonia.country.name = "Belgium"
+        wallonia.country.save()
+    assert (
+        models.GeographicConfiguration.get_cached("WA")["country"]["name"] == "Belgium"
+    )
+
+
+@pytest.mark.django_db
+def test_deleting_a_configuration_clears_the_cache(
+    wallonia, django_capture_on_commit_callbacks
+):
+    models.GeographicConfiguration.get_cached("WA")
+    wallonia.site_configurations.all().delete()
+    with django_capture_on_commit_callbacks(execute=True):
+        wallonia.delete()
+    with pytest.raises(models.GeographicConfiguration.DoesNotExist):
+        models.GeographicConfiguration.get_cached("WA")

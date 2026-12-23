@@ -39,6 +39,11 @@ from reversion_compare.views import HistoryCompareDetailView
 from recoco.apps.addressbook import models as addressbook_models
 from recoco.apps.demarches_simplifiees.models import DSMapping, DSResource
 from recoco.apps.geomatics import models as geomatics_models
+from recoco.apps.geomatics.forms import (
+    AdministrativeUnit1CodesField,
+    AdministrativeUnits1ModelFormMixin,
+    in_site_country,
+)
 from recoco.apps.hitcount.models import HitCount
 from recoco.apps.plugins.manager import get_site_plugin_manager
 from recoco.apps.projects import models as projects
@@ -73,11 +78,13 @@ def resource_search(request):
     if request.user.is_authenticated and request.user.profile:
         if check_if_advisor(request.user, request.site):
             user_departments_codes = list(
-                request.user.profile.admin_units_1.values_list("code", flat=True)
+                in_site_country(request.user.profile.admin_units_1).values_list(
+                    "code", flat=True
+                )
             )
         else:
             user_departments_codes = list(
-                geomatics_models.AdministrativeUnit1.objects.filter(
+                geomatics_models.AdministrativeUnit1.on_site.filter(
                     commune__in=projects.Project.on_site.filter(
                         members=request.user
                     ).values("commune")
@@ -106,11 +113,9 @@ def resource_search(request):
 
     # Determine available departments based on user role
     if check_if_advisor(request.user):
-        departments = geomatics_models.AdministrativeUnit1.objects.order_by(
-            "name"
-        ).all()
+        departments = geomatics_models.AdministrativeUnit1.on_site.all()
     elif request.user.is_authenticated:
-        departments = geomatics_models.AdministrativeUnit1.objects.filter(
+        departments = geomatics_models.AdministrativeUnit1.on_site.filter(
             commune__in=projects.Project.on_site.filter(members=request.user).values(
                 "commune"
             )
@@ -120,7 +125,7 @@ def resource_search(request):
 
     # Apply department filter from URL parameters
     if limit_areas:
-        selected_departments_qs = geomatics_models.AdministrativeUnit1.objects.filter(
+        selected_departments_qs = geomatics_models.AdministrativeUnit1.on_site.filter(
             code__in=limit_areas
         )
 
@@ -447,7 +452,9 @@ def resource_update(request, resource_id=None):
     has_perm_or_403(request.user, "sites.manage_resources", request.site)
 
     resource = get_object_or_404(models.Resource.on_site, pk=resource_id)
-    selected_departments = list(resource.admin_units_1.values_list("code", flat=True))
+    selected_departments = list(
+        in_site_country(resource.admin_units_1).values_list("code", flat=True)
+    )
 
     categories = list(
         models.Category.on_site.values("id", "name", "color", "icon").order_by("name")
@@ -533,7 +540,7 @@ def resource_create(request):
     )
 
 
-class EditResourceForm(forms.ModelForm):
+class EditResourceForm(AdministrativeUnits1ModelFormMixin, forms.ModelForm):
     """Create and update form for resources"""
 
     def __init__(self, *args, **kwargs):
@@ -578,11 +585,8 @@ class EditResourceForm(forms.ModelForm):
         required=False,
     )
     support_orga = forms.CharField(label="Structure porteuse", required=False)
-    admin_units_1 = forms.ModelMultipleChoiceField(
-        label="Départements concernés",
-        queryset=geomatics_models.AdministrativeUnit1.objects.all(),
-        to_field_name="code",
-        required=False,
+    admin_units_1 = AdministrativeUnit1CodesField(
+        label="Départements concernés", required=False
     )
 
     class Meta:
