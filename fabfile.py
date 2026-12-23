@@ -30,12 +30,12 @@ PACKAGE = f"recoco-{recoco.__version__}.tar.gz"
 @task
 def setup(cnx, site=None):
     """Setup a server with the minimum for deploying"""
-    if site not in ["production", "development"]:
+    if site not in ["production", "development", "wallonie"]:
         print("Usage: fab deploy --site={production,development} --hosts=...")
         return
     cnx.run(
         f"mkdir -p recoco-{site}/dist"
-        f"&& virtualenv recoco-{site}/.venv"
+        f"&& python3.11 -m venv recoco-{site}/.venv"
         f"&& recoco-{site}/.venv/bin/pip install uv"
     )
 
@@ -43,8 +43,8 @@ def setup(cnx, site=None):
 @task
 def deploy(cnx, site=None):
     """Deploy new version of project to server for site"""
-    if site not in ["production", "development"]:
-        print("Usage: fab deploy --site={production,development} --hosts=...")
+    if site not in ["production", "development", "wallonie"]:
+        print("Usage: fab deploy --site={production,development,wallonie} --hosts=...")
         return
 
     local("cd recoco/frontend && yarn build")
@@ -54,6 +54,10 @@ def deploy(cnx, site=None):
         f"./dist/{PACKAGE}",
         remote=f"./recoco-{site}/dist/{PACKAGE}",
     )
+
+    # NB: this does not carry pined version through branch or commit
+    # so they must be sent manually through requirements.txt,
+    # specifically on first deploy
     cnx.run(
         f"cd recoco-{site} "
         f'&& ./.venv/bin/uv pip install "recoco @ ./dist/{PACKAGE}" --reinstall-package "recoco"'

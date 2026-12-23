@@ -10,7 +10,7 @@ license = { name = "AGPL-v3", file = "LICENSE" }
 
 description = "Recommandations Collaboratives"
 readme = "README.md"
-requires-python = ">=3.11.5,<3.14"
+requires-python = ">=3.11.5,<3.13"
 dependencies = [
     "beautifulsoup4==4.15.0",
     "celery==5.4.0",
@@ -65,10 +65,11 @@ dependencies = [
     "pluggy>=1.6.0",
     "psycopg[c]>=3.2.12",
     "puremagic>=1.30",
+    "redis==5.0.4",
     "requests-html==0.10.0",
     "rest-framework-generic-relations>=2.2.0",
     "sentry-sdk>=2.20.0",
-    "setuptools>=84.1.0",
+    "setuptools==80.10.2",
     "sib-api-v3-sdk>=7.6.0",
     "tqdm>=4.67.1",
     "wagtail==8.1",
